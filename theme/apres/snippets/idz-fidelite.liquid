@@ -1,0 +1,43 @@
+{% doc %}
+  Carte de fidélité IDZ, reliée à l'app de fidélité.
+  Barre sur téléphone et fenêtre qui monte du bas : présentation, inscription, carte, offre.
+  Points, cadeaux et textes viennent de l'app. Réglages : Paramètres du thème > Carte de fidélité.
+  Tout élément [data-fidelite-ouvrir] ou l'adresse #carte ouvre aussi la fenêtre.
+  @example
+  {% render 'idz-fidelite' %}
+{% enddoc %}
+{%- assign fidelite_url = settings.idz_fidelite_url | strip -%}
+{%- if settings.idz_fidelite_active and fidelite_url != blank -%}
+  {{ 'idz-fidelite.css' | asset_url | stylesheet_tag }}
+  <aside class="fid-barre" data-fid-barre aria-label="Carte de fidélité" hidden>
+    <button class="fid-barre__corps" type="button" data-fidelite-ouvrir>
+      <span class="fid-barre__icone">{% render 'idz-brand-logo', monogram: true, decorative: true %}<b data-fid-solde aria-hidden="true"></b></span>
+      <span class="fid-barre__textes"><strong data-fid-titre></strong><span data-fid-texte></span></span>
+      <span class="fid-barre__bouton" data-fid-bouton>Ouvrir</span>
+    </button>
+    <button class="fid-barre__fermer" type="button" data-fid-masquer aria-label="Masquer la barre">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </aside>
+  <dialog class="fid" data-fid aria-label="Carte de fidélité IDZ Fragrances">
+    <div class="fid__feuille">
+      <div class="fid__tete" data-fid-tete>
+        <button class="fid__rond" type="button" data-fid-retour aria-label="Revenir" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+        <span class="fid__logo">{% render 'idz-brand-logo', monogram: true, decorative: true %}</span>
+        <button class="fid__rond fid__rond--droite" type="button" data-fid-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="fid__piste" data-fid-piste></div>
+      <div class="fid__pied" data-fid-pied><div class="fid__points" data-fid-points aria-hidden="true"></div><button class="fid-bt" type="button" data-fid-suite></button></div>
+    </div>
+  </dialog>
+  <template data-fid-logo>{% render 'idz-brand-logo', decorative: true %}</template>
+  <script type="application/json" data-fid-config>
+    {
+      "app": {{ fidelite_url | remove: ' ' | json }},
+      "panier": {{ routes.cart_update_url | json }},
+      "whatsapp": {{ settings.idz_whatsapp_phone | remove: ' ' | remove: '+' | remove: '.' | remove: '-' | json }},
+      "confidentialite": {{ shop.privacy_policy.url | default: '/policies/privacy-policy' | json }}
+    }
+  </script>
+  <script src="{{ 'idz-fidelite.js' | asset_url }}" defer></script>
+{%- endif -%}

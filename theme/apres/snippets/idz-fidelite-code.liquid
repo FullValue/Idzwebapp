@@ -1,0 +1,32 @@
+{% doc %}
+  Panier : un seul champ pour le code promo et le numéro de carte, puis les points de cette commande.
+  assets/idz-fidelite.js fait le tri. Le numéro suit la commande (attribut « Carte IDZ »).
+  @param {string} [section_id] - Section à redessiner après un code promo.
+  @example
+  {% render 'idz-fidelite-code', section_id: section.id %}
+{% enddoc %}
+{%- liquid
+  assign codes = cart.cart_level_discount_applications | where: 'type', 'discount_code' | map: 'title'
+  for item in cart.items
+    for allocation in item.line_level_discount_allocations
+      if allocation.discount_application.type == 'discount_code'
+        assign codes = item.line_level_discount_allocations | slice: forloop.index0 | map: 'discount_application' | map: 'title' | concat: codes
+      endif
+    endfor
+  endfor
+  assign codes = codes | uniq
+-%}
+<div class="fid-code" data-fid-code data-section="{{ section_id | escape }}" data-carte="{{ cart.attributes['Carte IDZ'] | escape }}" data-total="{{ cart.total_price }}">
+  <label class="fid-code__titre" for="FidCode-{{ section_id }}">Code promo ou carte de fidélité</label>
+  <div class="fid-code__saisie">
+    <input id="FidCode-{{ section_id }}" data-fid-numero placeholder="Code ou n° IDZ" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" enterkeyhint="done" aria-describedby="FidInfo-{{ section_id }}">
+    <button type="button" data-fid-valider>Ajouter</button>
+  </div>
+  <p class="fid-code__info" id="FidInfo-{{ section_id }}" role="status" data-fid-info></p>
+  <ul class="fid-code__liste" role="list">
+    {%- for code in codes -%}
+      <li data-fid-promo="{{ code | escape }}"><span><b>{{ code | escape }}</b></span><button type="button" data-fid-retirer="{{ code | escape }}" aria-label="Retirer le code {{ code | escape }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></li>
+    {%- endfor -%}
+  </ul>
+  <div data-fid-panier></div>
+</div>
