@@ -1,0 +1,276 @@
+// Carte de fidélité IDZ Fragrances. Une seule boutique, rien d'autre que la fidélité.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Accès ----------
+
+model Utilisateur {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  nom            String
+  role           String    @default("VENDEUR") // DIRECTION | VENDEUR
+  motDePasseHash String
+  actif          Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  sessions       Session[]
+}
+
+model Session {
+  id            String      @id @default(cuid())
+  // Empreinte SHA-256 : le jeton en clair ne vit que dans le cookie.
+  jetonHash     String      @unique
+  utilisateurId String
+  expireLe      DateTime
+  createdAt     DateTime    @default(now())
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@index([utilisateurId])
+}
+
+model TentativeConnexion {
+  id        String   @id @default(cuid())
+  email     String
+  reussie   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
+
+model Journal {
+  id        String   @id @default(cuid())
+  auteurNom String   @default("Système")
+  action    String
+  carteId   String?
+  resume    String
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([carteId])
+}
+
+model Reglage {
+  cle    String @id
+  valeur String
+}
+
+// Limites d'appels de l'API publique, effacées après un jour.
+model Compteur {
+  cle       String   @id
+  valeur    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ---------- Programme ----------
+
+model Programme {
+  id             String   @id @default("idz")
+  actif          Boolean  @default(true)
+  nom            String   @default("Carte IDZ")
+  pointsParEuro  Int      @default(1)
+  bonusBienvenue Int      @default(0)
+  // MONTANT : le vendeur tape le montant. POS : les ventes viennent de la caisse Shopify.
+  venteBoutique  String   @default("MONTANT")
+  lienSnapchat   String?  @default("https://www.snapchat.com/add/idz-fragrances")
+  banniereTitre  String
+  banniereTexte  String
+  updatedAt      DateTime @updatedAt
+}
+
+model Palier {
+  id          String  @id @default(cuid())
+  points      Int
+  libelle     String
+  description String?
+  icone       String  @default("CADEAU")
+  actif       Boolean @default(true)
+
+  @@index([actif, points])
+}
+
+// ---------- Cartes ----------
+
+model Carte {
+  id                 String            @id @default(cuid())
+  // Dans le QR code : aléatoire, il n'ouvre rien.
+  numero             String            @unique
+  // Secret du lien personnel. Jamais dans le QR code.
+  jeton              String            @unique
+  prenom             String
+  nom                String
+  telephone          String            @unique // format international
+  email              String            @unique
+  // Points affichés = total gagné - base du tour en cours.
+  pointsTotal        Int               @default(0)
+  pointsBase         Int               @default(0)
+  tour               Int               @default(1)
+  statut             String            @default("ACTIVE") // ACTIVE | BLOQUEE
+  // Accord pour les offres, et sa preuve : date, endroit et phrase acceptée.
+  accordOffres       Boolean           @default(false)
+  accordLe           DateTime?
+  accordOrigine      String? // SITE | CARTE | BOUTIQUE
+  accordTexte        String?
+  arretLe            DateTime?
+  source             String            @default("SITE") // SITE | BOUTIQUE
+  appleAjouteeLe     DateTime?
+  googleAjouteeLe    DateTime?
+  snapchatLe         DateTime?
+  dernierAchatLe     DateTime?
+  createdAt          DateTime          @default(now())
+  // Dernière modification visible sur la carte (Apple Wallet).
+  majLe              DateTime          @default(now())
+  mouvements         MouvementPoints[]
+  recompenses        Recompense[]
+  envois             Envoi[]
+  appareils          AppareilWallet[]
+  commandes          Commande[]
+
+  @@index([createdAt])
+}
+
+model MouvementPoints {
+  id        String   @id @default(cuid())
+  carteId   String
+  type      String // ACHAT | BIENVENUE | AJUSTEMENT | CORRECTION | ANNULATION
+  points    Int
+  libelle   String
+  // Un même événement ne crédite jamais deux fois.
+  cleUnique String   @unique
+  auteurNom String?
+  createdAt DateTime @default(now())
+  carte     Carte    @relation(fields: [carteId], references: [id], onDelete: Cascade)
+
+  @@index([carteId, createdAt])
+  @@index([createdAt])
+}
+
+model Recompense {
+  id          String    @id @default(cuid())
+  carteId     String
+  palierId    String
+  tour        Int
+  // Nom et seuil au moment du déblocage.
+  libelle     String
+  icone       String    @default("CADEAU")
+  points      Int
+  statut      String    @default("DISPONIBLE") // DISPONIBLE | REMISE | RETIREE
+  debloqueeLe DateTime  @default(now())
+  remiseLe    DateTime?
+  remisePar   String?
+  carte       Carte     @relation(fields: [carteId], references: [id], onDelete: Cascade)
+
+  @@unique([carteId, palierId, tour])
+  @@index([statut])
+}
+
+// Commande Shopify déjà lue (site ou caisse). Aucune coordonnée du client.
+model Commande {
+  id             String   @id // identifiant numérique Shopify
+  nom            String
+  source         String   @default("SITE") // SITE | POS
+  creeLe         DateTime
+  majLe          DateTime
+  payee          Boolean
+  annulee        Boolean
+  articlesCents  Int
+  encaisseCents  Int
+  // Points déjà appliqués à la carte pour cette commande : seul l'écart est ajouté.
+  points         Int      @default(0)
+  carteId        String?
+  carte          Carte?   @relation(fields: [carteId], references: [id], onDelete: SetNull)
+
+  @@index([carteId, creeLe])
+}
+
+// ---------- Messages ----------
+
+model Scenario {
+  id          String          @id @default(cuid())
+  nom         String
+  declencheur String
+  seuil       Int?
+  actif       Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  etapes      EtapeScenario[]
+
+  @@index([declencheur])
+}
+
+model EtapeScenario {
+  id           String   @id @default(cuid())
+  scenarioId   String
+  ordre        Int
+  delaiMinutes Int      @default(0)
+  titre        String
+  message      String
+  scenario     Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId, ordre])
+}
+
+model Campagne {
+  id        String   @id @default(cuid())
+  titre     String
+  message   String
+  segment   String
+  total     Int      @default(0)
+  auteurNom String
+  createdAt DateTime @default(now())
+  envois    Envoi[]
+}
+
+// File des messages : prévus, en cours, envoyés, en échec ou annulés.
+model Envoi {
+  id          String    @id @default(cuid())
+  carteId     String
+  scenarioId  String?
+  campagneId  String?
+  declencheur String?
+  titre       String
+  message     String
+  prevuLe     DateTime
+  statut      String    @default("PREVU") // PREVU | EN_COURS | ENVOYE | ECHEC | ANNULE
+  canaux      String?
+  erreur      String?
+  envoyeLe    DateTime?
+  cleUnique   String    @unique
+  createdAt   DateTime  @default(now())
+  carte       Carte     @relation(fields: [carteId], references: [id], onDelete: Cascade)
+  campagne    Campagne? @relation(fields: [campagneId], references: [id], onDelete: SetNull)
+
+  @@index([statut, prevuLe])
+  @@index([carteId, createdAt])
+  @@index([scenarioId])
+}
+
+model AppareilWallet {
+  id         String   @id @default(cuid())
+  carteId    String
+  appareilId String
+  jetonPush  String
+  createdAt  DateTime @default(now())
+  carte      Carte    @relation(fields: [carteId], references: [id], onDelete: Cascade)
+
+  @@unique([appareilId, carteId])
+  @@index([carteId])
+}
+
+// ---------- Shopify ----------
+
+model Boutique {
+  id            String    @id @default("idz")
+  domaine       String // xxx.myshopify.com
+  clientId      String
+  secretChiffre String // AES-256-GCM, jamais réaffiché
+  jetonChiffre  String?
+  jetonExpireLe DateTime?
+  updatedAt     DateTime  @updatedAt
+}

@@ -1,0 +1,16 @@
+node_modules
+.next
+.vercel
+.env*
+!.env.example
+.base-locale
+*.tsbuildinfo
+next-env.d.ts
+*.pem
+*.p12
+*.cer
+*.key
+*.certSigningRequest
+.DS_Store
+coverage
+captures

@@ -1,0 +1,36 @@
+default_install_hook_types: [pre-commit, commit-msg]
+exclude: ^(theme/avant/|package-lock\.json|lib/fidelite/(images-wallet|monogramme)\.ts)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-json
+        exclude: ^(tsconfig\.json|theme/)
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=600"]
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.0
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.0.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+  - repo: local
+    hooks:
+      - id: types
+        name: types TypeScript
+        entry: npx tsc --noEmit
+        language: system
+        pass_filenames: false
+        files: \.tsx?$
+      - id: tests
+        name: tests unitaires
+        entry: npx vitest run
+        language: system
+        pass_filenames: false
+        files: \.(ts|tsx|js|mjs|liquid|json)$

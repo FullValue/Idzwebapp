@@ -1,0 +1,17 @@
+{% doc %}
+  Displays the supplied metallic gold brand artwork without altering its pixels.
+  The SVG viewport hides the descriptor for compact monogram placements.
+  @param {boolean} [monogram] - Show only IDZ instead of the complete logo.
+  @param {boolean} [decorative] - Hide a repeated signature from assistive technology.
+  @example
+  {% render 'idz-brand-logo', monogram: true %}
+{% enddoc %}
+<svg
+  class="idz-brand-logo{% if monogram %} idz-brand-logo--monogram{% endif %}"
+  xmlns="http://www.w3.org/2000/svg"
+  {% if monogram %}viewBox="198 200 472 355" width="472" height="355"{% else %}viewBox="198 200 1790 355" width="1790" height="355"{% endif %}
+  {% if decorative %}aria-hidden="true"{% else %}role="img" aria-label="{% if monogram %}IDZ{% else %}IDZ Fragrances{% endif %}"{% endif %}
+  focusable="false"
+>
+  <image href="{{ 'idz-brand-gold.png' | asset_url }}" width="2172" height="724" />
+</svg>
