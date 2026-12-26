@@ -1,0 +1,22 @@
+body:has(.cc) { background: #fff; }
+.cc { max-width: 460px; min-height: 100svh; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom)); }
+.cc .noire { box-shadow: 0 26px 50px -26px rgb(15 14 13 / .7); }
+.cc .haut img { width: 148px; height: auto; margin-top: 4px; }
+.cc .noire h1 { margin-top: 16px; font-size: 22px; line-height: 1.2; font-weight: 600; } .cc .noire h1 small { display: block; margin-bottom: 3px; font-size: 14px; font-weight: 400; letter-spacing: 0; color: #e3d3b8; }
+.cc .reste { margin-top: 4px; font-size: 15px; color: rgb(255 255 255 / .72); }
+.cc .qrc { display: grid; justify-items: center; gap: 12px; margin-top: 20px; padding: 22px; border-radius: 18px; background: #fff; color: var(--encre); } .cc .qrc span { font: 500 14px/1 ui-monospace, Menlo, monospace; letter-spacing: .04em; }
+.cc .principal { width: 100%; display: grid; place-items: center; min-height: 56px; margin-top: 14px; border: 0; border-radius: 99px; background: var(--encre); color: #fff; font-size: 17px; font-weight: 560; text-decoration: none; } .cc .principal.snap { background: #fffc00; color: #171717; }
+.cc .gestes { display: grid; } .cc .gestes .principal { margin-top: 10px; }
+.cc .note { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--fond); font-size: 15px; } .cc .note[hidden] { display: none; }
+.cc .recup { display: flex; align-items: center; gap: 13px; margin-top: 14px; padding: 13px 16px; border-radius: 18px; background: var(--or-pale); font-size: 15px; } .cc .recup svg { display: block; width: 42px; height: 42px; } .cc .recup b { display: block; font-weight: 620; }
+.cc section:not(.noire) { margin-top: 32px; } .cc h2 { margin-bottom: 6px; }
+.cc li { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--trait); } .cc li:first-child { border-top: 0; } .cc li div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cc li b { display: block; font-weight: 600; } .cc li span, .cc li time { font-size: 14px; color: var(--gris); }
+.cc li i { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--fond); } .cc li i svg { width: 40px; height: 40px; } .cc [data-atteint] i { background: linear-gradient(150deg, #f7edda, #dcc39a); }
+.cc em { font-style: normal; font-weight: 620; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cc .offres p { font-size: 15px; color: var(--gris); } .cc .offres button { min-height: 46px; margin-top: 8px; padding: 0 18px; border: 1px solid rgb(0 0 0 / .2); border-radius: 99px; background: #fff; font-weight: 560; }
+@media (prefers-reduced-motion: no-preference) {
+  .sillage .rt-porteur { animation: rt-arrive 1.8s .15s cubic-bezier(.16, .8, .3, 1) both; } .sillage .rt-flacon { animation: rt-flotte 3.4s 2s ease-in-out infinite alternate; }
+  .sillage .rt-cible { transform-box: fill-box; transform-origin: 50% 100%; animation: rt-signe 4s 2.2s ease-in-out infinite; }
+}
+@keyframes rt-arrive { from { transform: translateX(-560px); } } @keyframes rt-flotte { to { transform: translateY(-7px); } }
+@keyframes rt-signe { 0%, 76%, 100% { transform: none; } 80%, 88% { transform: rotate(-5deg); } 84%, 92% { transform: rotate(5deg); } }
