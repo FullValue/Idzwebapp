@@ -60,8 +60,9 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
     // iOS 27 et après : image sur toute la carte, avec la ligne d'infos ; le numéro est écrit en doré sous le QR code.
     posterGeneric: {
       headerFields: client,
-      primaryFields: [{ key: "numero", value: a.carte.numero, textAlignment: "PKTextAlignmentCenter" }],
-      footerFields: [],
+      // Rien entre le QR code et la dernière ligne : le numéro est tout en bas et le QR code descend.
+      primaryFields: [],
+      footerFields: [{ key: "numero", value: a.carte.numero, textAlignment: "PKTextAlignmentCenter" }],
       backFields: dos,
     },
     // iPhone plus anciens : même disposition, mais Apple écrit le numéro en noir dans le cadre du QR code.
