@@ -24,17 +24,17 @@ App : http://localhost:3100. Site avec la carte : http://localhost:3200 (paiemen
 
 ## Mettre en ligne (seulement après accord)
 
-1. **Base et hébergement** : projet Vercel (la tâche toutes les 15 minutes demande la formule Pro) et base PostgreSQL. Remplir les variables de `.env.example`, puis `npx prisma migrate deploy`.
+1. **Base Supabase** : créer le projet dans la région **Paris (eu-west-3)**, à côté de l'app. Bouton **Connect** > **Transaction pooler** : copier l'adresse (port 6543), y mettre le mot de passe de la base, et la coller dans un fichier `.env.en-ligne` à la racine : `DATABASE_URL="postgresql://…"`. Puis `npm run base:en-ligne` : il crée les tables, ferme l'API publique de Supabase et vérifie. Même adresse dans les variables Vercel (la tâche toutes les 15 minutes demande la formule Pro), avec les autres noms de `.env.example`.
 2. **Domaine** : `fidelite.idzfragrances.fr` (proposé), dans `APP_URL_PUBLIQUE`. **Ne plus en changer ensuite** : les cartes déjà installées y reviennent chercher leurs points.
-3. **Premier accès** : `npm run compte`, avec la base en ligne dans `DATABASE_URL`. Le mot de passe se choisit à ce moment-là.
-4. **Shopify** : dans le Dev Dashboard, créer l'app « IDZ Fidélité » avec le droit `read_orders`, demander l'accès aux données client protégées, l'installer sur la boutique. Coller l'identifiant et le secret dans **Cadeaux > Raccordements**. Facultatif : webhooks `orders/create`, `orders/updated` et `orders/cancelled` vers `/api/webhooks/shopify`.
+3. **Premier accès** : `npm run compte:en-ligne`. Le mot de passe se choisit à ce moment-là.
+4. **Shopify** : l'app « IDZ Fidélité » est créée et installée sur la boutique depuis le 27 décembre 2026, avec le seul droit `read_orders`. Dans le Dev Dashboard, page « Paramètres » de l'app, valider « Données clients, niveau 1 », puis copier l'identifiant et le secret dans **Cadeaux > Raccordements**. Facultatif : webhooks `orders/create`, `orders/updated` et `orders/cancelled` vers `/api/webhooks/shopify`.
 5. **Thème** : recomparer avec la version en ligne, puis envoyer seulement les fichiers de `theme/apres/` (3 modifiés, 4 nouveaux). Originaux dans `theme/avant/`. Activer dans Paramètres du thème > Carte de fidélité.
 
 ## Variables
 
 | Nom | Rôle |
 | --- | --- |
-| `DATABASE_URL` | Base PostgreSQL. |
+| `DATABASE_URL` | Base PostgreSQL (Supabase : adresse « Transaction pooler », port 6543). |
 | `CHIFFREMENT_CLE` | Chiffre l'accès Shopify. Ne jamais la changer. |
 | `CRON_SECRET` | Protège la tâche planifiée. |
 | `APP_URL_PUBLIQUE`, `SITE_URL_PUBLIQUE` | Adresses de l'app et du site. |
