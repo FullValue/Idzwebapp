@@ -1,10 +1,10 @@
 # Texte de confidentialité pour la carte de fidélité (brouillon à relire, non publié)
 
-> À compléter avant publication : adresse e-mail de contact. À faire relire par une personne compétente si besoin.
+> À confirmer avant publication : la durée de conservation, et que la boîte contact@idzfragrances.fr existe bien. À faire relire par une personne compétente si besoin.
 
 ## Carte de fidélité IDZ Fragrances
 
-**Qui est responsable ?** Idjaz Abdoulrahimane, entrepreneur individuel (IDZ Fragrances), SIREN 917 882 847, 12 rue des Chauffours, 95000 Cergy. Contact : [adresse e-mail].
+**Qui est responsable ?** Idjaz Abdoulrahimane, entrepreneur individuel (IDZ Fragrances), SIREN 917 882 847, 12 rue des Chauffours, 95000 Cergy. Contact : contact@idzfragrances.fr.
 
 **Quelles informations ?** Votre prénom, votre nom, votre téléphone et votre e-mail. Puis, au fil du temps : vos points, le montant et la date des achats qui les ont donnés, vos cadeaux et les messages reçus. Si vous ajoutez la carte à Apple Wallet ou Google Wallet, un identifiant technique permet de la mettre à jour.
 
@@ -18,4 +18,4 @@
 
 **Sécurité.** Votre lien personnel de carte est secret : ne le partagez pas. Le QR code ne contient que votre numéro de carte.
 
-**Vos droits.** Vous pouvez demander à consulter, corriger, récupérer ou supprimer vos informations, ou vous opposer à leur usage, en écrivant à [adresse e-mail]. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).
+**Vos droits.** Vous pouvez demander à consulter, corriger, récupérer ou supprimer vos informations, ou vous opposer à leur usage, en écrivant à contact@idzfragrances.fr. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).
