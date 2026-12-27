@@ -17,8 +17,8 @@ export default async function PageCarteClient({ params }: { params: Promise<{ je
   return (
     <main className="cc">
       <section className="noire">
-        <div className="haut"><Image src="/images/logo-or.png" alt={MARQUE.nom} width={720} height={140} priority /><p className="solde"><strong>{nombre(c.points)}</strong>{c.points > 1 ? "points" : "point"}</p></div>
-        <div className="sillage" role="img" aria-label={`${pluriel(c.points, "point")} sur le chemin de vos cadeaux`} dangerouslySetInnerHTML={{ __html: c.sillage }} />
+        <div className="haut"><Image src="/images/logo-or.png" alt={MARQUE.nom} width={720} height={140} priority /><p className="solde"><strong>{nombre(c.total)}</strong>{c.total > 1 ? "points" : "point"}</p></div>
+        <div className="sillage" role="img" aria-label={`${pluriel(c.total, "point")} sur le chemin de vos cadeaux`} dangerouslySetInnerHTML={{ __html: c.sillage }} />
         <h1>{c.prochain ? <><small>Prochain cadeau</small>{c.prochain.libelle}</> : <><small>Bravo {c.prenom}</small>Tous les cadeaux sont débloqués</>}</h1>
         {c.prochain && <p className="reste">{c.prenom}, encore {pluriel(c.prochain.manquants, "point")}.</p>}
         {/* eslint-disable-next-line @next/next/no-img-element -- QR code en data URI */}
@@ -29,7 +29,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ je
       {c.active && <a className="principal" href={c.site}>Voir mes points sur le site</a>}
       <GestesCarte jeton={c.lien.split("/").pop()!} wallets={c.active ? c.wallets : { apple: "absent", google: "absent" }} range={c.dansWallet.apple} ajouter={c.ajouter} snapchat={c.snapchat} accord={c.accordOffres}>
         {c.messages.length > 0 && <section><h2>Vos messages</h2><ul>{c.messages.map((m, i) => <li key={i}><div><b>{m.titre}</b><span>{m.message}</span></div>{m.le && <time dateTime={m.le}>{dateCourte(new Date(m.le)).slice(0, 5)}</time>}</li>)}</ul></section>}
-        <section><h2>Vos cadeaux</h2><ul>{c.paliers.map((p) => <li key={p.points} data-atteint={p.atteint || undefined}><i dangerouslySetInnerHTML={{ __html: p.dessin }} /><div><b>{p.libelle}</b>{p.description && <span>{p.description}</span>}</div><em>{nombre(p.points)} pts</em></li>)}</ul></section>
+        <section><h2>Vos cadeaux</h2><ul>{c.paliers.map((p) => <li key={p.points} data-atteint={p.atteint || undefined}><i dangerouslySetInnerHTML={{ __html: p.dessin }} /><div><b>{p.libelle}</b>{p.description && <span>{p.description}</span>}</div><em>{nombre(p.seuil)} pts</em></li>)}</ul></section>
         {c.historique.length > 0 && <section><h2>Vos points</h2><ul>{c.historique.map((h, i) => <li key={i}><div><b>{h.libelle}</b><span>{dateCourte(new Date(h.le))}</span></div><em>{h.points > 0 ? "+" : ""}{nombre(h.points)}</em></li>)}</ul></section>}
       </GestesCarte>
     </main>

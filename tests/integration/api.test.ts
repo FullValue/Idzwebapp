@@ -98,29 +98,45 @@ describe("Apple Wallet", () => {
     expect(p.barcodes[0].message).toBe(c.numero);
     expect(JSON.stringify(p.barcodes)).not.toContain(c.jeton);
     expect(p.storeCard.headerFields).toHaveLength(1);
-    // iOS 27 : le numéro sous le QR code ; les autres infos sont dans l'image.
-    expect(p.posterGeneric.footerFields.map((f) => f.value)).toEqual([c.numero]);
+    // iOS 27 : points en haut à droite, rien sous le QR code ; le client est dans l'image.
+    expect(p.posterGeneric.headerFields).toMatchObject([{ key: "points", value: 60, changeMessage: "Vous avez maintenant %@ points" }]);
+    expect([...p.posterGeneric.primaryFields, ...p.posterGeneric.footerFields]).toEqual([]);
+    expect(p.barcodes[0].altText).toBe(c.numero);
+    const cles = [...p.storeCard.headerFields, ...p.storeCard.secondaryFields, ...p.storeCard.backFields].map((f) => f.key);
+    expect(new Set(cles).size).toBe(cles.length);
     expect(p.posterGeneric.backFields).toBe(p.storeCard.backFields);
-    expect(p.storeCard.secondaryFields.map((f) => f.value)).toEqual(["Premier cadeau", "40 points"]);
-    expect(p.storeCard.backFields.slice(0, 2)).toMatchObject([{ key: "message", changeMessage: "%@" }, { key: "points", value: 60, changeMessage: "Vous avez maintenant %@ points" }]);
+    expect(p.storeCard.secondaryFields.map((f) => f.value)).toEqual([`Lina ${c.saisie.nom}`, "40 points"]);
+    expect(p.storeCard.backFields.slice(0, 1)).toMatchObject([{ key: "message", changeMessage: "%@" }]);
     expect(p.storeCard.backFields.find((f) => f.key === "prochainDos")?.value).toBe("Premier cadeau, encore 40 points");
+  });
+  it("dix tours d'un coup : la carte montre 10 000 points, jamais 0, avec un seul message", async () => {
+    const c = await nouvelle();
+    await ajusterPoints(c.id, 10_000, "", vendeur);
+    const p = await pass(c.id), v = (await vueParJeton(c.jeton))!;
+    expect(p.posterGeneric.headerFields[0].value).toBe(10_000);
+    expect(p.storeCard.secondaryFields[1].value).toBe("100 points");
+    expect(p.storeCard.backFields.find((f) => f.key === "paliers")?.value).toContain("10100 points : Premier cadeau");
+    expect(v).toMatchObject({ total: 10_000, points: 0 });
+    const e = await prisma.envoi.findMany({ where: { carteId: c.id, declencheur: "PALIER_ATTEINT" }, orderBy: { prevuLe: "asc" } });
+    expect(e).toHaveLength(2);
+    expect(e[0].message).toContain("40 cadeaux");
   });
   it("offre devant la carte dès l'envoi, 30 jours, avec son lien ; retirée si le client arrête les offres", async () => {
     const c = await nouvelle();
     const envoi = (titre: string, plus: object) => prisma.envoi.create({ data: { carteId: c.id, titre, message: "Texte.", prevuLe: new Date(), envoyeLe: new Date(), statut: "ENVOYE", cleUnique: titre, ...plus } });
     await envoi("Vieille offre", { envoyeLe: new Date(Date.now() - 31 * 86_400_000) });
     await envoi("Suivi", { declencheur: "ACHAT" });
-    expect((await pass(c.id)).storeCard.secondaryFields[0].label).toBe("PROCHAIN CADEAU");
+    expect((await pass(c.id)).storeCard.secondaryFields[1].label).toBe("ENCORE");
     await envoi("-20 % ce week-end", { statut: "EN_COURS", envoyeLe: new Date(Date.now() + 1000) });
     const s = (await pass(c.id)).storeCard;
-    expect(s.secondaryFields).toEqual([{ key: "offre", label: "DERNIÈRE OFFRE", value: "-20 % ce week-end" }]);
+    expect(s.secondaryFields[1]).toMatchObject({ key: "offre", label: "DERNIÈRE OFFRE", value: "-20 % ce week-end" });
     expect(s.backFields[0].value).toBe("-20 % ce week-end : Texte.");
     const lien = s.backFields.find((f) => f.key === "profiter") as { value: string; attributedValue: string };
     expect(lien.value).toMatch(new RegExp(`/#offre=${c.jeton}$`));
     expect(lien.attributedValue).toMatch(/^<a href="[^"]+">/);
     expect((await vueParJeton(c.jeton))!.offre).toMatchObject({ titre: "-20 % ce week-end" });
     await prisma.carte.update({ where: { id: c.id }, data: { accordOffres: false } });
-    expect((await pass(c.id)).storeCard.secondaryFields[0].label).toBe("PROCHAIN CADEAU");
+    expect((await pass(c.id)).storeCard.secondaryFields[1].label).toBe("ENCORE");
   });
 
   /** Certificat jetable : il prouve la fabrication, seul celui d'Apple est accepté par un iPhone. */

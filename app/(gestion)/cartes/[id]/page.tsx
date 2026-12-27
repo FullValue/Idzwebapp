@@ -28,14 +28,14 @@ export default async function PageCarte({ params }: { params: Promise<{ id: stri
       <Link href="/" className="bt nu" style={{ justifySelf: "start", marginLeft: -12 }}><Icone nom="retour" />Clients</Link>
       <div className="deux">
         <section className="noire">
-          <div className="haut"><div><h1>{c.prenom} {c.nom}</h1><p className="mono">{c.numero}</p>{!active && <span className="puce rouge" style={{ marginTop: 10 }}>Carte bloquée</span>}</div><p className="solde"><strong>{nombre(c.points)}</strong>{c.points > 1 ? "points" : "point"}{c.tour > 1 && `, tour ${c.tour}`}</p></div>
+          <div className="haut"><div><h1>{c.prenom} {c.nom}</h1><p className="mono">{c.numero}</p>{!active && <span className="puce rouge" style={{ marginTop: 10 }}>Carte bloquée</span>}</div><p className="solde"><strong>{nombre(c.pointsTotal)}</strong>{c.pointsTotal > 1 ? "points" : "point"}{c.tour > 1 && `, tour ${c.tour}`}</p></div>
           <div className="sillage" dangerouslySetInnerHTML={{ __html: bandeSignature(c.paliers, c.points) }} />
           <p className="suite">{c.prochain ? `Encore ${pluriel(c.prochain.manquants, "point")} : ${dansPhrase(c.prochain.palier.libelle)}` : "Tous les cadeaux sont débloqués."}</p>
         </section>
         <section className="bloc">
           <div className="actions">
             {active && <Link className="bt" href={`/scan?carte=${c.numero}`}><Icone nom="scan" />Ajouter un achat</Link>}
-            <AjouterPoints id={c.id} nom={c.prenom} solde={c.points} actif={active} />
+            <AjouterPoints id={c.id} nom={c.prenom} solde={c.pointsTotal} actif={active} />
             <EnvoyerMessage id={c.id} prenom={c.prenom} possible={active && c.accordOffres} />
             <ModifierCarte id={c.id} c={{ prenom: c.prenom, nom: c.nom, telephone: afficherTelephone(c.telephone), email: c.email }} />
           </div>

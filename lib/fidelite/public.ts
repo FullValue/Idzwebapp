@@ -82,9 +82,9 @@ export async function vueCarte(a: ApercuCarte) {
   const base = `${urlPublique()}/api/public/fidelite/carte/${a.carte.jeton}`;
   const dansApple = a.carte._count.appareils > 0;
   return {
-    numero: a.carte.numero, prenom: a.carte.prenom, active: a.carte.statut === "ACTIVE", points: a.points, tour: a.carte.tour, pointsParEuro: a.programme.pointsParEuro,
+    numero: a.carte.numero, prenom: a.carte.prenom, active: a.carte.statut === "ACTIVE", points: a.points, total: a.total, tour: a.carte.tour, pointsParEuro: a.programme.pointsParEuro,
     prochain: a.prochain && { libelle: a.prochain.palier.libelle, points: a.prochain.palier.points, manquants: a.prochain.manquants },
-    paliers: a.paliers.map((p) => ({ points: p.points, libelle: p.libelle, description: p.description, icone: p.icone, dessin: dessinCadeau(p.icone, `v${p.points}`), atteint: p.points <= a.points })),
+    paliers: a.paliers.map((p) => ({ points: p.points, seuil: a.base + p.points, libelle: p.libelle, description: p.description, icone: p.icone, dessin: dessinCadeau(p.icone, `v${p.points}`), atteint: p.points <= a.points })),
     cadeaux: a.disponibles.map((d) => ({ libelle: d.libelle, dessin: dessinCadeau(d.icone, `d${d.id}`) })),
     offre: a.offre && { id: a.offre.id, titre: a.offre.titre, message: a.offre.message },
     messages: a.carte.envois.map((e) => ({ titre: e.titre, message: e.message, le: e.envoyeLe?.toISOString() ?? null })),

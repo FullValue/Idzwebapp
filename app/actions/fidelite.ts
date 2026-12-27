@@ -21,9 +21,9 @@ const coordonnees = (fd: FormData) => ({ prenom: champ(fd, "prenom"), nom: champ
 
 // ---------- Scan (vendeur et direction) ----------
 
-export type Gain = { gagnes: number; points: number; nouveaux: string[] };
+export type Gain = { gagnes: number; total: number; nouveaux: string[] };
 const disponibles = (carteId: string) => prisma.recompense.findMany({ where: { carteId, statut: "DISPONIBLE" }, orderBy: { points: "asc" }, select: { id: true, libelle: true } });
-async function avecNouveaux(carteId: string, fn: () => Promise<{ gagnes: number; points: number }>): Promise<Gain> {
+async function avecNouveaux(carteId: string, fn: () => Promise<{ gagnes: number; total: number }>): Promise<Gain> {
   const avant = new Set((await disponibles(carteId)).map((r) => r.id)), r = await fn();
   envoyerEnsuite(carteId);
   rafraichir();
@@ -93,7 +93,7 @@ export async function ajusterPointsAction(id: string, fd: FormData): Promise<Res
     const retirer = champ(fd, "sens") === "retirer", saisie = champ(fd, "points").replace(/\s/g, "");
     const points = /^\d+$/.test(saisie) ? Number(saisie) * (retirer ? -1 : 1) : Number.NaN;
     const g = await avecNouveaux(id, () => ajusterPoints(id, points, champ(fd, "motif"), u, champ(fd, "cle").slice(0, 80) || undefined));
-    return { ok: true, message: `${pluriel(Math.abs(g.gagnes), "point")} ${retirer ? "en moins" : "en plus"}. Solde : ${nombre(g.points)}.${g.nouveaux.length ? ` Cadeau débloqué : ${g.nouveaux.map(dansPhrase).join(", ")}.` : ""}` };
+    return { ok: true, message: `${pluriel(Math.abs(g.gagnes), "point")} ${retirer ? "en moins" : "en plus"}. Solde : ${nombre(g.total)}.${g.nouveaux.length ? ` Cadeau débloqué : ${g.nouveaux.map(dansPhrase).join(", ")}.` : ""}` };
   });
 }
 export async function bloquerCarteAction(id: string, bloquer: boolean): Promise<Resultat> {

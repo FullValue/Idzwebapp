@@ -95,7 +95,7 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
       await annulerPrevus(tx, carteId, ["PANIER_SITE", "INACTIVITE", "PROCHE_PALIER"]);
       await programmer(tx, c, "ACHAT", `achat:${m.cleUnique}`, { gagnes: points });
     }
-    const connues = await tx.recompense.findMany({ where: { carteId } });
+    const connues = await tx.recompense.findMany({ where: { carteId } }), debloques: { id: string; libelle: string }[] = [];
     for (const { palier: p, tour } of r.acquis) {
       const e = connues.find((x) => x.palierId === p.id && x.tour === tour);
       if (e && e.statut !== "RETIREE") continue;
@@ -103,15 +103,17 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
       const rec = e
         ? await tx.recompense.update({ where: { id: e.id }, data: { ...cadeau, statut: "DISPONIBLE", debloqueeLe: new Date() } })
         : await tx.recompense.create({ data: { ...cadeau, carteId, palierId: p.id, tour } });
-      await programmer(tx, c, "PALIER_ATTEINT", `palier:${rec.id}:${m.cleUnique}`, { cadeau: dansPhrase(p.libelle) });
+      debloques.push({ id: rec.id, libelle: dansPhrase(p.libelle) });
     }
+    // Un seul message, même pour plusieurs cadeaux : pas de rafale sur l'écran du client.
+    if (debloques.length) await programmer(tx, c, "PALIER_ATTEINT", `palier:${debloques[0].id}:${m.cleUnique}`, { cadeau: debloques.length > 3 ? `${debloques.length} cadeaux` : debloques.map((d) => d.libelle).join(", ") });
     const suivant = prochainPalier(enCours, paliers);
     if (suivant) await programmer(tx, c, "PROCHE_PALIER", `proche:${carteId}:${suivant.palier.id}:${r.tour}`, { manquants: suivant.manquants });
   } else {
     await tx.recompense.updateMany({ where: { carteId, statut: "DISPONIBLE", OR: [{ tour: { gt: r.tour } }, { tour: r.tour, points: { gt: enCours } }] }, data: { statut: "RETIREE" } });
     if (!(await tx.recompense.count({ where: { carteId, statut: "DISPONIBLE" } }))) await annulerPrevus(tx, carteId, ["PALIER_ATTEINT"]);
   }
-  return { points: enCours, gagnes };
+  return { points: enCours, total: r.total, gagnes };
 }
 
 /** Verrouille la carte et vérifie qu'elle est active. */
@@ -134,7 +136,7 @@ export async function lireCarteScannee(brut: string) {
     ? await prisma.commande.findMany({ where: { carteId: null, payee: true, annulee: false, articlesCents: { gt: 0 }, creeLe: { gte: new Date(Date.now() - 2 * 86_400_000) } }, orderBy: { creeLe: "desc" }, take: 8 })
     : [];
   return {
-    id: c.id, numero: c.numero, prenom: c.prenom, nom: c.nom, points: solde(c), tour: c.tour,
+    id: c.id, numero: c.numero, prenom: c.prenom, nom: c.nom, points: solde(c), total: c.pointsTotal, tour: c.tour,
     pointsParEuro: p.pointsParEuro, mode: p.venteBoutique === "POS" ? ("POS" as const) : ("MONTANT" as const),
     paliers: trier(p.paliers).map((x) => ({ id: x.id, points: x.points, libelle: x.libelle, icone: x.icone })),
     recompenses: c.recompenses.map((r) => ({ id: r.id, libelle: r.libelle, icone: r.icone })),

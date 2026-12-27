@@ -95,7 +95,7 @@ export async function traiterFile(o: { forcer?: boolean; carteId?: string; limit
     const pris = await prisma.envoi.updateMany({ where: { id: e.id, statut: "PREVU" }, data: { statut: "EN_COURS", envoyeLe: new Date() } });
     if (!pris.count) continue;
     const points = solde(carte), prochain = prochainPalier(points, paliers);
-    const valeurs = { prenom: carte.prenom, points, prochain: prochain ? dansPhrase(prochain.palier.libelle) : undefined, manquants: prochain?.manquants };
+    const valeurs = { prenom: carte.prenom, points: carte.pointsTotal, prochain: prochain ? dansPhrase(prochain.palier.libelle) : undefined, manquants: prochain?.manquants };
     const titre = composer(e.titre, valeurs), message = composer(e.message, valeurs);
     // Texte définitif d'abord : l'iPhone relit la carte pendant l'envoi.
     await prisma.$transaction([prisma.envoi.update({ where: { id: e.id }, data: { titre, message } }), prisma.carte.update({ where: { id: carte.id }, data: { majLe: new Date() } })]);

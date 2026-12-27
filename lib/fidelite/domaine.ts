@@ -28,7 +28,7 @@ export const estDeclencheur = (x: string): x is Declencheur => Object.hasOwn(DEC
 
 export const VARIABLES = [
   { cle: "{prenom}", aide: "Prénom du client" },
-  { cle: "{points}", aide: "Ses points en cours" },
+  { cle: "{points}", aide: "Ses points" },
   { cle: "{gagnes}", aide: "Points gagnés à cet achat" },
   { cle: "{cadeau}", aide: "Cadeau débloqué ou remis" },
   { cle: "{prochain}", aide: "Prochain cadeau" },

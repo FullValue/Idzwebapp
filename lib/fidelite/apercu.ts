@@ -18,6 +18,6 @@ export async function apercuCarte(ou: { id: string } | { jeton: string }) {
   if (!carte) return null;
   const programme = await lireProgramme();
   const points = solde(carte);
-  return { carte, programme, paliers: programme.paliers, points, prochain: prochainPalier(points, programme.paliers), offre: carte.accordOffres ? derniereOffre(carte.envois) : null, disponibles: carte.recompenses };
+  return { carte, programme, paliers: programme.paliers, points, total: carte.pointsTotal, base: carte.pointsBase, prochain: prochainPalier(points, programme.paliers), offre: carte.accordOffres ? derniereOffre(carte.envois) : null, disponibles: carte.recompenses };
 }
 export type ApercuCarte = NonNullable<Awaited<ReturnType<typeof apercuCarte>>>;

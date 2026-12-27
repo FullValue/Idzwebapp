@@ -70,8 +70,8 @@ describe("divers", () => {
   it("bandeau Wallet : bonnes tailles, grands nombres et tous les cadeaux gagnés acceptés", async () => {
     for (const [paliers, points] of [[P, 0], [P, 1000], [[{ points: 20_000 }], 12_345], [[], 5]] as const) for (const forme of ["bande", "affiche"] as const) expect(bandeSignature([...paliers], points, forme)).not.toMatch(/NaN|undefined|width="-/);
     const { default: sharp } = await import("sharp");
-    const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(P, 10, l, h)).metadata(); return [m.width, m.height]; };
-    const m = await sharp(await affichePng(P, 10, [{ label: "PROCHAIN CADEAU", value: "🎁 Coffret <découverte> de dix parfums d'exception à choisir en boutique" }, { label: "ENCORE", value: "90 points" }], 3)).metadata();
+    const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(P, 10, 0, l, h)).metadata(); return [m.width, m.height]; };
+    const m = await sharp(await affichePng(P, 10, 10_000, [{ label: "CLIENT", value: "🎁 Coffret <découverte> de dix parfums d'exception à choisir en boutique" }, { label: "ENCORE", value: "90 points" }], 3)).metadata();
     expect([m.width, m.height]).toEqual([1074, 1344]);
     expect([await t(1125), await t(375), await t(1032, 336)]).toEqual([[1125, 432], [375, 144], [1032, 336]]);
   });

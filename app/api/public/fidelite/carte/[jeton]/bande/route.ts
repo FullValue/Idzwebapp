@@ -9,5 +9,5 @@ export async function GET(req: Request, { params }: Ctx) {
   const { jeton } = await params;
   const a = jetonValide(jeton) ? await apercuCarte({ jeton }) : null;
   if (!a) return json({ message: "Carte introuvable." }, 404);
-  return new Response(new Uint8Array(await bandePng(a.paliers, a.points, 1032, 336)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  return new Response(new Uint8Array(await bandePng(a.paliers, a.points, a.base, 1032, 336)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
 }

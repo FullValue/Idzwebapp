@@ -31,7 +31,7 @@ export default async function PageClients({ searchParams }: { searchParams: Prom
           <li key={c.id}>
             <Link href={`/cartes/${c.id}`}>
               <b>{c.nom}</b>
-              <span className="pts">{nombre(c.points)}<small>{c.tour > 1 ? `tour ${c.tour}` : c.points > 1 ? "points" : "point"}</small></span>
+              <span className="pts">{nombre(c.points)}<small>{c.points > 1 ? "points" : "point"}</small></span>
               <span>{!c.active ? <i className="puce rouge">Bloquée</i> : c.cadeaux.length ? <i className="puce" style={{ fontStyle: "normal" }}>{c.cadeaux.length > 1 ? `${c.cadeaux.length} cadeaux à remettre` : "1 cadeau à remettre"}</i> : c.prochain ? `Encore ${pluriel(c.prochain.manquants, "point")} avant un cadeau` : c.numero}</span>
             </Link>
             <AjouterPoints compact id={c.id} nom={c.nom} solde={c.points} actif={c.active} />

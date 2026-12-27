@@ -35,7 +35,7 @@ export async function tableau(q: string, filtre: Filtre) {
   ]);
   return {
     total, nouvelles, trouvees, points30: gagnes._sum.points ?? 0, aRemettre, remis,
-    lignes: cartes.map((c) => { const points = solde(c); return { id: c.id, numero: c.numero, nom: `${c.prenom} ${c.nom}`, telephone: c.telephone, points, tour: c.tour, active: c.statut === "ACTIVE", cadeaux: c.recompenses.map((r) => r.libelle), prochain: prochainPalier(points, programme.paliers) }; }),
+    lignes: cartes.map((c) => { const points = solde(c); return { id: c.id, numero: c.numero, nom: `${c.prenom} ${c.nom}`, telephone: c.telephone, points: c.pointsTotal, tour: c.tour, active: c.statut === "ACTIVE", cadeaux: c.recompenses.map((r) => r.libelle), prochain: prochainPalier(points, programme.paliers) }; }),
   };
 }
 

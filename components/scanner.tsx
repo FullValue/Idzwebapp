@@ -107,7 +107,7 @@ export function Scanner({ direction, numeroInitial }: { direction: boolean; nume
   return (
     <>
       <section className="noire">
-        <div className="haut"><div><h2>{carte.prenom} {carte.nom}</h2><p className="mono">{carte.numero}</p></div><p className="solde"><strong>{nombre(carte.points)}</strong>{carte.points > 1 ? "points" : "point"}</p></div>
+        <div className="haut"><div><h2>{carte.prenom} {carte.nom}</h2><p className="mono">{carte.numero}</p></div><p className="solde"><strong>{nombre(carte.total)}</strong>{carte.total > 1 ? "points" : "point"}</p></div>
         {suivant && <p className="suite">Encore {pluriel(suivant.manquants, "point")} : {dansPhrase(suivant.palier.libelle)}</p>}
       </section>
       {gain ? (
@@ -131,7 +131,7 @@ export function Scanner({ direction, numeroInitial }: { direction: boolean; nume
       {carte.recompenses.length > 0 && (
         <section className="bloc"><h2>Cadeaux à remettre</h2><ul className="liste">{carte.recompenses.map((r) => <li key={r.id}><div className="corps"><b>{r.libelle}</b></div><BoutonAction action={async () => { const x = await remettreCadeauAction(r.id); await relire(); return x; }} confirmer={{ titre: "Remettre ce cadeau ?", texte: `${r.libelle}, pour ${carte.prenom}. Un cadeau ne se remet qu'une fois.`, bouton: "Oui, il est remis" }}>Remettre</BoutonAction></li>)}</ul></section>
       )}
-      <div className="actions"><button type="button" className={gain ? "bt" : "bt clair"} onClick={() => setCarte(null)}><Icone nom="scan" />Scanner une autre carte</button>{direction && <AjouterPoints id={carte.id} nom={carte.prenom} solde={carte.points} surFait={() => void relire()} />}</div>
+      <div className="actions"><button type="button" className={gain ? "bt" : "bt clair"} onClick={() => setCarte(null)}><Icone nom="scan" />Scanner une autre carte</button>{direction && <AjouterPoints id={carte.id} nom={carte.prenom} solde={carte.total} surFait={() => void relire()} />}</div>
     </>
   );
 }

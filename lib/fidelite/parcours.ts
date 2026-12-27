@@ -16,6 +16,7 @@ export const dansPhrase = (libelle: string) => libelle.charAt(0).toLowerCase() +
 
 export const pointsEnCours = (p: Position) => Math.max(0, p.total - p.base);
 export const positionDe = (c: { pointsTotal: number; pointsBase: number; tour: number }): Position => ({ total: c.pointsTotal, base: c.pointsBase, tour: c.tour });
+/** Points du tour en cours : ils placent le client sur le chemin des cadeaux. Partout où un client lit ses points, montrer `pointsTotal`, qui ne repart jamais à zéro. */
 export const solde = (c: { pointsTotal: number; pointsBase: number }) => Math.max(0, c.pointsTotal - c.pointsBase);
 
 /** Partie entière de (montant payé × points par euro). */
