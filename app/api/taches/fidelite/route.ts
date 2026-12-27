@@ -6,7 +6,7 @@ import { oublierLimites } from "@/lib/fidelite/public";
 
 export const maxDuration = 300;
 
-/** Tous les quarts d'heure (vercel.json) : commandes, messages dus, clients inactifs, ménage. Vercel joint CRON_SECRET. */
+/** Tous les quarts d'heure (Supabase, outils/en-ligne.mjs), et une fois par jour en secours (vercel.json) : commandes, messages dus, clients inactifs, ménage. Les deux joignent CRON_SECRET. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   const recu = Buffer.from(req.headers.get("authorization") ?? ""), attendu = Buffer.from(`Bearer ${secret}`);
