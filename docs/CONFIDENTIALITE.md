@@ -1,6 +1,6 @@
 # Texte de confidentialité pour la carte de fidélité (brouillon à relire, non publié)
 
-> À compléter avant publication : adresse e-mail de contact. Raison sociale trouvée au registre officiel le 27 décembre 2026, à confirmer. À faire relire par une personne compétente si besoin.
+> À compléter avant publication : adresse e-mail de contact. À faire relire par une personne compétente si besoin.
 
 ## Carte de fidélité IDZ Fragrances
 
