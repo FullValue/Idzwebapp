@@ -15,7 +15,7 @@ execFileSync("npx", ["prisma", "migrate", "deploy"], { env, stdio: ["ignore", "i
 execFileSync("npx", ["tsx", "prisma/demo.ts"], { env, stdio: "inherit" });
 const enfants = [spawn("npx", ["next", "dev", "-p", "3100"], { env, stdio: "inherit" })];
 if (fs.existsSync("outils/apercu-site.mjs")) enfants.push(spawn("node", ["outils/apercu-site.mjs"], { env, stdio: "inherit" }));
-console.log("\n  App de gestion : http://localhost:3100\n  Site avec la carte : http://localhost:3200\n  Accès d'essai : les deux liens ci-dessus\n");
+console.log("\n  App de gestion : http://localhost:3100\n  Site avec la carte : http://localhost:3200\n  Accès d'essai : code PIN dans prisma/demo.ts\n");
 let fini = false;
 const arreter = async () => { if (fini) return; fini = true; for (const e of enfants) e.kill("SIGTERM"); await arreterBase?.(); process.exit(0); };
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, arreter);

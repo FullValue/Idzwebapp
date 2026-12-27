@@ -10,18 +10,14 @@ datasource db {
 
 // ---------- Accès ----------
 
-// Un accès = un appareil autorisé. Le code PIN, commun, est haché dans Reglage.
+// Un seul compte, « equipe », ouvert par le code PIN. Le code est haché dans Reglage.
 model Utilisateur {
-  id           String    @id @default(cuid())
-  nom          String
-  role         String    @default("VENDEUR") // DIRECTION | VENDEUR
-  actif        Boolean   @default(true)
-  // Lien secret à usage unique, puis jeton gardé par l'appareil. Seules les empreintes sont en base.
-  lienHash     String?   @unique
-  lienExpireLe DateTime?
-  appareilHash String?   @unique
-  createdAt    DateTime  @default(now())
-  sessions     Session[]
+  id        String    @id @default(cuid())
+  nom       String
+  role      String    @default("VENDEUR") // DIRECTION | VENDEUR
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  sessions  Session[]
 }
 
 model Session {
@@ -38,11 +34,11 @@ model Session {
 
 model TentativeConnexion {
   id        String   @id @default(cuid())
-  accesId   String
+  origine   String
   reussie   Boolean
   createdAt DateTime @default(now())
 
-  @@index([accesId, createdAt])
+  @@index([origine, createdAt])
 }
 
 model Journal {

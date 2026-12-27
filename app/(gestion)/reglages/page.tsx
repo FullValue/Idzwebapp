@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { activerAccesAction } from "@/app/actions/compte";
 import { retirerPalierAction } from "@/app/actions/fidelite";
 import { BoutonAction } from "@/components/base";
 import { Icone } from "@/components/icones";
-import { AjouterAppareil, ChangerPin, EditerPalier, FormulaireReglages, NouveauLien, RelierShopify } from "@/components/reglages";
+import { ChangerPin, EditerPalier, FormulaireReglages, RelierShopify } from "@/components/reglages";
 import { exigerDirection } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
 import { lireProgramme } from "@/lib/fidelite/cartes";
 import { dessinCadeau } from "@/lib/fidelite/dessins";
 import { dateHeure, pluriel } from "@/lib/format";
@@ -16,8 +14,8 @@ export const metadata: Metadata = { title: "Points et cadeaux" };
 const Etat = ({ ok, oui = "Relié", non = "À relier" }: { ok: boolean; oui?: string; non?: string }) => <span className={`puce ${ok ? "vert" : "neutre"}`}>{ok ? oui : non}</span>;
 
 export default async function PageReglages() {
-  const u = await exigerDirection();
-  const [p, r, acces] = await Promise.all([lireProgramme(), raccordements(), prisma.utilisateur.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, nom: true, role: true, actif: true, appareilHash: true } })]);
+  await exigerDirection();
+  const [p, r] = await Promise.all([lireProgramme(), raccordements()]);
   return (
     <main className="page">
       <h1>Points et cadeaux</h1>
@@ -39,8 +37,8 @@ export default async function PageReglages() {
           </ul>
         </section>
         <section className="bloc">
-          <div className="entete"><h2>Appareils</h2><AjouterAppareil /></div>
-          <ul className="liste">{acces.map((c) => <li key={c.id}><div className="corps"><b>{c.nom}</b><span>{c.role === "DIRECTION" ? "Direction" : "Vendeur"}{!c.actif ? ", accès fermé" : !c.appareilHash ? ", lien pas encore ouvert" : c.id === u.id ? ", cet appareil" : ""}</span></div>{c.actif && c.id !== u.id && <NouveauLien id={c.id} nom={c.nom} />}{c.id === u.id ? <ChangerPin /> : <BoutonAction className="bt nu" action={activerAccesAction.bind(null, c.id, !c.actif)}>{c.actif ? "Fermer" : "Rouvrir"}</BoutonAction>}</li>)}</ul>
+          <h2>Accès</h2>
+          <ul className="liste"><li><div className="corps"><b>Code PIN</b><span>Le même pour toute l&apos;équipe. Le changer déconnecte les autres appareils.</span></div><ChangerPin /></li></ul>
         </section>
       </div>
     </main>

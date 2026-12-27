@@ -1,9 +1,8 @@
 "use client";
-import { useState } from "react";
-import { changerPinAction, creerAccesAction, renouvelerLienAction } from "@/app/actions/compte";
+import { changerPinAction } from "@/app/actions/compte";
 import { palierAction, reglagesAction, relierShopifyAction } from "@/app/actions/fidelite";
 import { ICONES_PALIER } from "@/lib/fidelite/domaine";
-import { Champ, Choix, Copier, Fenetre, FenetreFormulaire, Formulaire, Zone } from "./base";
+import { Champ, Choix, FenetreFormulaire, Formulaire, Zone } from "./base";
 import { Icone } from "./icones";
 
 type Reglages = { actif: boolean; pointsParEuro: number; bonusBienvenue: number; venteBoutique: string; banniereTitre: string; banniereTexte: string; lienSnapchat: string | null };
@@ -37,46 +36,9 @@ export const RelierShopify = ({ domaine, clientId }: { domaine: string; clientId
     <Champ nom="secret" libelle="Secret" type="password" autoComplete="off" />
   </FenetreFormulaire>
 );
-/** Le lien secret n'est montré qu'une fois : en QR code pour un téléphone, à copier pour un ordinateur. */
-function LienAppareil({ lien, qr }: { lien: string; qr: string }) {
-  return (
-    <div className="contenu">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qr} alt="QR code à lire avec l'appareil" width={220} height={220} style={{ justifySelf: "center", margin: "0 auto" }} />
-      <p>Lis ce QR code avec le téléphone à autoriser, ou ouvre le lien sur l&apos;ordinateur. Il marche une seule fois, pendant 24 heures.</p>
-      <Copier texte={lien}>Copier le lien</Copier>
-      <p className="petit gris">Ne l&apos;envoie qu&apos;à la personne concernée : avec le code PIN, il ouvre l&apos;app.</p>
-    </div>
-  );
-}
-type Lien = { lien: string; qr: string };
-export function AjouterAppareil() {
-  const [lien, setLien] = useState<Lien | null>(null);
-  return (
-    <Fenetre titre="Ajouter un appareil" bouton={(o) => <button className="bt clair" onClick={() => { setLien(null); o(); }}><Icone nom="plus" />Ajouter</button>}>
-      {() => lien ? <LienAppareil {...lien} /> : (
-        <Formulaire action={creerAccesAction} className="fen-form" surFait={(r) => { if (r.ok && r.donnees) setLien(r.donnees); }}>
-          {(enCours) => <><div className="contenu"><Champ nom="nom" libelle="Nom" placeholder="Téléphone boutique" maxLength={60} autoComplete="off" /><Choix nom="role" libelle="Rôle" options={{ VENDEUR: "Vendeur : scan seulement", DIRECTION: "Direction : tout" }} /></div><footer><button className="bt" disabled={enCours}>{enCours ? "Un instant…" : "Créer le lien"}</button></footer></>}
-        </Formulaire>
-      )}
-    </Fenetre>
-  );
-}
-export function NouveauLien({ id, nom }: { id: string; nom: string }) {
-  const [lien, setLien] = useState<Lien | null>(null);
-  return (
-    <Fenetre titre={`Nouveau lien : ${nom}`} bouton={(o) => <button className="bt nu" onClick={() => { setLien(null); o(); }}>Lien</button>}>
-      {() => lien ? <LienAppareil {...lien} /> : (
-        <Formulaire action={() => renouvelerLienAction(id)} className="fen-form" surFait={(r) => { if (r.ok && r.donnees) setLien(r.donnees); }}>
-          {(enCours) => <><div className="contenu"><p>Pour un appareil remplacé ou qui a perdu son accès. À l&apos;ouverture du nouveau lien, l&apos;ancien appareil est déconnecté.</p></div><footer><button className="bt" disabled={enCours}>{enCours ? "Un instant…" : "Créer le lien"}</button></footer></>}
-        </Formulaire>
-      )}
-    </Fenetre>
-  );
-}
 const pin = { type: "password", inputMode: "numeric", autoComplete: "off", maxLength: 12 } as const;
 export const ChangerPin = () => (
-  <FenetreFormulaire titre="Changer le code PIN" valider="Changer" action={changerPinAction} bouton={(o) => <button className="bt nu" onClick={o}>Code PIN</button>}>
-    <Champ nom="actuel" libelle="Code actuel" {...pin} /><Champ nom="nouveau" libelle="Nouveau code" {...pin} aide="4 à 12 chiffres. Le même pour tous les appareils." />
+  <FenetreFormulaire titre="Changer le code PIN" valider="Changer" action={changerPinAction} bouton={(o) => <button className="bt clair" onClick={o}>Changer</button>}>
+    <Champ nom="actuel" libelle="Code actuel" {...pin} /><Champ nom="nouveau" libelle="Nouveau code" {...pin} aide="4 à 12 chiffres." />
   </FenetreFormulaire>
 );

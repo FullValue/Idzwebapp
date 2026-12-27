@@ -142,7 +142,7 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .dessin { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--or-pale); display: grid; place-items: center; } .dessin svg { width: 36px; height: 36px; }
 .qr { display: grid; justify-items: center; gap: 12px; } .qr img { width: 168px; height: 168px; }
 
-.connexion { min-height: 100svh; display: grid; place-items: center; padding: 24px 20px; background: #000; } .connexion > div { width: 100%; max-width: 380px; display: grid; gap: 30px; justify-items: center; } .connexion img { width: 210px; height: auto; } .connexion .carton { width: 100%; background: #fff; border-radius: 26px; padding: 26px 22px; display: grid; gap: 16px; }
+.connexion { min-height: 100svh; display: grid; place-items: center; padding: 24px 20px; background: #000; } .connexion > div { width: 100%; max-width: 380px; display: grid; gap: 30px; justify-items: center; } .connexion img { width: 210px; height: auto; } .connexion form { width: 100%; background: #fff; border-radius: 26px; padding: 26px 22px; display: grid; gap: 16px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 @media print { .tete, .onglets { display: none; } }
 .fen-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
