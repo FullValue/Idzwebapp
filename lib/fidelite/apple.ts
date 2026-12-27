@@ -17,7 +17,7 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
   const [dernier, ...suite] = a.carte.envois;
   const anciens = suite.slice(0, 4);
   const reste = a.prochain && `${a.prochain.palier.libelle}, encore ${pluriel(a.prochain.manquants, "point")}`;
-  const snap = /snapchat\.com\/(?:add\/|@)?([\w.-]+)/i.exec(a.programme.lienSnapchat ?? "")?.[1];
+  const nomEntier = `${a.carte.prenom} ${a.carte.nom}`.trim();
   return {
     formatVersion: 1,
     passTypeIdentifier: ids.passTypeId,
@@ -35,14 +35,13 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
     voided: a.carte.statut !== "ACTIVE",
     barcodes: [{ format: "PKBarcodeFormatQR", message: a.carte.numero, messageEncoding: "iso-8859-1", altText: a.carte.numero }],
     storeCard: {
-      // Les points et le prochain cadeau sont écrits en grand dans le bandeau.
-      headerFields: a.prochain ? [{ key: "manquants", label: "ENCORE", value: pluriel(a.prochain.manquants, "point") }] : [],
+      // Les points sont écrits en grand dans le bandeau.
+      headerFields: [{ key: "nom", label: "CLIENT", value: nomEntier.length > 16 ? a.carte.prenom : nomEntier }],
       primaryFields: [],
-      // Au clic sur une notification, l'iPhone ouvre toujours la carte : la dernière offre est donc devant.
-      // Apple ne dessine qu'une ligne sous le bandeau.
+      // Au clic sur une notification, l'iPhone ouvre toujours la carte : la dernière offre est donc devant. Apple ne dessine qu'une ligne ici.
       secondaryFields: a.offre ? [{ key: "offre", label: "DERNIÈRE OFFRE", value: a.offre.titre }] : [
-        { key: "siteDevant", label: "SITE", value: MARQUE.site.replace("https://", "") },
-        ...(snap ? [{ key: "snapDevant", label: "SNAPCHAT", value: snap, textAlignment: "PKTextAlignmentRight" }] : []),
+        { key: "prochain", label: "PROCHAIN CADEAU", value: a.prochain ? a.prochain.palier.libelle : "Parcours terminé" },
+        ...(a.prochain ? [{ key: "manquants", label: "ENCORE", value: pluriel(a.prochain.manquants, "point"), textAlignment: "PKTextAlignmentRight" }] : []),
       ],
       auxiliaryFields: [],
       backFields: [

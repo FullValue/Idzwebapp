@@ -67,12 +67,10 @@ describe("divers", () => {
     expect(bandeSignature([], 0)).toContain("<svg");
     expect(dessinCadeau("INCONNU", "1")).toContain("<svg");
   });
-  it("bandeau Wallet : bonnes tailles, nom de cadeau étrange ou très long accepté", async () => {
-    const noms = [{ points: 100, libelle: "🎁 Coffret <découverte> & « œuvre » de dix parfums d'exception à choisir en boutique" }];
-    const s = bandeSignature(noms, 12_345, true) + bandeSignature(noms, 10, true);
-    expect(s).not.toMatch(/NaN|undefined|découverte/);
+  it("bandeau Wallet : bonnes tailles, grands nombres et tous les cadeaux gagnés acceptés", async () => {
+    for (const [paliers, points] of [[P, 0], [P, 1000], [[{ points: 20_000 }], 12_345], [[], 5]] as const) expect(bandeSignature([...paliers], points, true)).not.toMatch(/NaN|undefined|width="-/);
     const { default: sharp } = await import("sharp");
-    const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(noms, 10, l, h)).metadata(); return [m.width, m.height]; };
+    const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(P, 10, l, h)).metadata(); return [m.width, m.height]; };
     expect([await t(1125), await t(375), await t(1032, 336)]).toEqual([[1125, 432], [375, 144], [1032, 336]]);
   });
   it("chiffrement aller-retour, texte illisible en base", () => {

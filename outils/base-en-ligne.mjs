@@ -1,30 +1,43 @@
 /**
  * Prépare la base Supabase : tables, API publique fermée, vérification. Relançable sans risque.
- * Lit DATABASE_URL dans .env.en-ligne (jamais dans git) et n'affiche jamais l'adresse.
+ * Demande le mot de passe la première fois, garde l'adresse dans .env.en-ligne (jamais dans git) et ne l'affiche jamais.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import pg from "pg";
 
 process.chdir(path.resolve(import.meta.dirname, ".."));
 const stop = (m) => { console.error(m); process.exit(1); };
-const F = ".env.en-ligne";
-if (!fs.existsSync(F)) stop(`Crée d'abord le fichier ${F} avec une ligne : DATABASE_URL="…" (Supabase > Connect > Transaction pooler).`);
+const F = ".env.en-ligne", PROJET = "ugcwqacgzxvwqxxedgoq", HOTE = "aws-1-eu-west-1.pooler.supabase.com";
+/** Demande le mot de passe sans l'afficher, puis écrit l'adresse complète pour ce Mac seulement. */
+async function demander() {
+  if (!process.stdin.isTTY) stop("À lancer dans un terminal : la commande demande le mot de passe de la base.");
+  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  const mdp = await new Promise((ok) => { rl.question("Mot de passe de la base Supabase (il ne s'affiche pas) : ", ok); rl._writeToOutput = () => {}; });
+  rl.close(); console.log();
+  if (!mdp) stop("Mot de passe vide, rien n'a été enregistré.");
+  fs.writeFileSync(F, `# Créé par outils/base-en-ligne.mjs. Jamais dans git.\nDATABASE_URL="postgresql://postgres.${PROJET}:${encodeURIComponent(mdp)}@${HOTE}:6543/postgres"\n`, { mode: 0o600 });
+}
+if (!fs.existsSync(F)) await demander();
 process.loadEnvFile(F);
 let url;
 try { url = new URL(process.env.DATABASE_URL ?? ""); } catch { stop("DATABASE_URL est vide ou mal copiée. Un mot de passe avec des signes spéciaux doit être encodé."); }
 const local = ["127.0.0.1", "localhost"].includes(url.hostname);
-if (/\[.*\]/.test(decodeURIComponent(url.password))) stop("Remplace [YOUR-PASSWORD] par le mot de passe de la base.");
+if (/\[YOUR/.test(decodeURIComponent(url.password))) stop("Remplace [YOUR-PASSWORD] par le mot de passe de la base.");
 if (!local && !url.hostname.endsWith(".pooler.supabase.com")) stop("Copie l'adresse « Transaction pooler » de Supabase, pas la connexion directe.");
 // Même hôte, port 5432 : connexion gardée ouverte, nécessaire pour créer les tables.
 if (url.port === "6543") url.port = "5432";
 if (!local) url.searchParams.set("sslmode", "require");
+const pourPg = new URL(url);
+pourPg.searchParams.delete("sslmode");
+const c = new pg.Client({ connectionString: pourPg.toString(), ssl: local ? undefined : { rejectUnauthorized: false } });
+await c.connect().catch((e) => {
+  if (e.code === "28P01" || /password|SASL/i.test(e.message)) { fs.rmSync(F); stop("Mot de passe refusé par Supabase. Relance la commande pour le retaper."); }
+  stop(`Connexion impossible (${e.code ?? "réseau"}).`);
+});
 execFileSync("npx", ["prisma", "migrate", "deploy"], { env: { ...process.env, DATABASE_URL: url.toString() }, stdio: ["ignore", "ignore", "inherit"] });
-
-url.searchParams.delete("sslmode");
-const c = new pg.Client({ connectionString: url.toString(), ssl: local ? undefined : { rejectUnauthorized: false } });
-await c.connect();
 const { rows: ouvertes } = await c.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity");
 const { rows: droits } = await c.query("SELECT DISTINCT table_name FROM information_schema.role_table_grants WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated')");
 const { rows: [{ n }] } = await c.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public'");

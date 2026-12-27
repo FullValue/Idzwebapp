@@ -1,9 +1,9 @@
 import { nombre } from "@/lib/format";
-import { CHIFFRES, LOGO, SOIE, TEXTE, type Lettres } from "./matieres";
+import { CHIFFRES, LOGO, TEXTE, type Lettres } from "./matieres";
 
 /**
  * Le bandeau de la carte : les cadeaux posés sur une ligne d'or qui rejoint le
- * logo IDZ, sur une soie noire. Le même dessin sert à Apple et Google Wallet
+ * logo IDZ, sur fond noir. Le même dessin sert à Apple et Google Wallet
  * (image fixe, avec les points écrits), à la carte en ligne et au site (animés
  * par les classes `rt-`). Tout est tracé : aucune police à installer.
  */
@@ -41,22 +41,18 @@ export function paquet(etat: Etat): string {
   return `<rect x="15.500" y="38.600" width="65" height="48.400" fill="${papier}"${bord}/><rect x="15.500" y="38.600" width="65" height="2.600" opacity=".3"/><rect x="43.200" y="38.600" width="9.600" height="48.400" fill="${ruban}"/>${pris ? `<g transform="translate(0 -7.400) rotate(-9 11 38.600)">${couvercle}</g>` : couvercle}`;
 }
 
-/** Texte en tracés. Une lettre inconnue (emoji) est sautée. Trop long : réduit, puis coupé. */
-function ecrire(texte: string, x: number, y: number, o: { taille: number; couleur: string; lettres?: Lettres; espace?: number; max?: number; min?: number }): { svg: string; largeur: number } {
-  const { couleur, lettres = TEXTE, espace = 0, max = Infinity } = o;
-  let signes = [...texte.normalize("NFC")].filter((c) => lettres[c]), taille = o.taille;
-  const largeur = () => signes.reduce((n, c) => n + (lettres[c][0] * taille) / 100 + espace, 0) - espace;
-  if (largeur() > max) taille = Math.max(o.min ?? taille, (taille * max) / largeur());
-  if (largeur() > max) { while (signes.length > 1 && largeur() > max) signes = [...signes.slice(0, -2), "…"]; }
+/** Texte en tracés, posé sur la ligne `y`. */
+function ecrire(texte: string, x: number, y: number, o: { taille: number; couleur: string; lettres?: Lettres; espace?: number }): { svg: string; largeur: number } {
+  const { taille, couleur, lettres = TEXTE, espace = 0 } = o;
   let dx = 0;
-  const traces = signes.map((c) => { const [l, d] = lettres[c], t = d && `<path transform="translate(${dx.toFixed(1)}) scale(${(taille / 100).toFixed(4)})" d="${d}"/>`; dx += (l * taille) / 100 + espace; return t; }).join("");
-  return { svg: `<g transform="translate(${x} ${y})" fill="${couleur}">${traces}</g>`, largeur: largeur() };
+  const traces = [...texte].filter((c) => lettres[c]).map((c) => { const [l, d] = lettres[c], t = d && `<path transform="translate(${dx.toFixed(1)}) scale(${(taille / 100).toFixed(4)})" d="${d}"/>`; dx += (l * taille) / 100 + espace; return t; }).join("");
+  return { svg: `<g transform="translate(${x} ${y})" fill="${couleur}">${traces}</g>`, largeur: Math.max(0, dx - espace) };
 }
 
 const etoile = (x: number, y: number, r: number) => `<path class="rt-etoile" d="M${x} ${y - r}Q${x + r * 0.12} ${y - r * 0.12} ${x + r} ${y}Q${x + r * 0.12} ${y + r * 0.12} ${x} ${y + r}Q${x - r * 0.12} ${y + r * 0.12} ${x - r} ${y}Q${x - r * 0.12} ${y - r * 0.12} ${x} ${y - r}Z" fill="#f8e2c3"/>`;
 
-/** `complet` : écrit aussi les points, le prochain cadeau et l'avancée (cartes Wallet). */
-export function bandeSignature(paliers: { points: number; libelle?: string }[], points: number, complet = false): string {
+/** `complet` : écrit aussi les points et l'avancée vers le prochain cadeau (cartes Wallet). */
+export function bandeSignature(paliers: { points: number }[], points: number, complet = false): string {
   const { largeur: L, hauteur: H } = BANDE;
   const trouve = paliers.findIndex((p) => p.points > points), suivant = trouve < 0 ? paliers.length : trouve;
   const avant = suivant ? paliers[suivant - 1].points : 0, part = trouve < 0 ? 1 : Math.max(0, points - avant) / (paliers[trouve].points - avant);
@@ -72,17 +68,17 @@ export function bandeSignature(paliers: { points: number; libelle?: string }[], 
   if (complet) {
     const n = ecrire(nombre(points).replace(/\s/g, "\u00a0"), 40, 396, { taille: 118, couleur: "url(#orb)", lettres: CHIFFRES });
     const mot = ecrire(points > 1 ? "POINTS" : "POINT", 56 + n.largeur, 396, { taille: 25, couleur: "#dcb083", espace: 3.5 });
-    const g = Math.max(430, 56 + n.largeur + mot.largeur + 60), place = L - 40 - g;
-    const nom = trouve < 0 ? "Tous vos cadeaux sont gagnés" : (paliers[trouve].libelle ?? "");
-    const barre = (w: number, c: string) => `<rect x="${g.toFixed(1)}" y="384" width="${w.toFixed(1)}" height="8" rx="4" fill="${c}"/>`;
-    bas = `${n.svg}${mot.svg}${ecrire(nom, Math.round(g), 364, { taille: 38, couleur: "#fff", max: place, min: 28 }).svg}${barre(place, "#3a2b1f")}${barre(Math.max(8, place * part), "url(#orv)")}`;
+    const but = trouve < 0 ? "" : nombre(paliers[trouve].points).replace(/\s/g, "\u00a0"), fin = ecrire(but, 0, 0, { taille: 46, couleur: "#dcb083", lettres: CHIFFRES }).largeur;
+    const g = Math.max(400, 56 + n.largeur + mot.largeur + 48), place = L - 40 - g - (but ? fin + 24 : 0);
+    const barre = (w: number, c: string) => `<rect x="${g.toFixed(1)}" y="374" width="${w.toFixed(1)}" height="9" rx="4.500" fill="${c}"/>`;
+    bas = `${n.svg}${mot.svg}${barre(place, "#3a2b1f")}${barre(Math.max(9, place * part), "url(#orv)")}${but && ecrire(but, Math.round(L - 40 - fin), 396, { taille: 46, couleur: "#dcb083", lettres: CHIFFRES }).svg}`;
   }
   const h = complet ? H : HAUTEUR_SEULE, haut = complet ? 0 : 20;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${haut} ${L} ${h}" width="${L}" height="${h}"><defs>${TEINTES}</defs><rect width="${L}" height="${H}"/><image href="${SOIE}" y="${haut}" width="${L}" height="${h}" preserveAspectRatio="none"/>${cadeaux}<rect y="${sol}" width="${x + 8}" height="9" fill="url(#orh)"/><image href="${LOGO.uri}" x="${x}" y="${(sol + 9 - l * LOGO.ratio * 0.795).toFixed(1)}" width="${l}" height="${(l * LOGO.ratio).toFixed(1)}"/>${bas}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${haut} ${L} ${h}" width="${L}" height="${h}"><defs>${TEINTES}</defs><rect width="${L}" height="${H}"/>${cadeaux}<rect y="${sol}" width="${x + 8}" height="9" fill="url(#orh)"/><image href="${LOGO.uri}" x="${x}" y="${(sol + 9 - l * LOGO.ratio * 0.795).toFixed(1)}" width="${l}" height="${(l * LOGO.ratio).toFixed(1)}"/>${bas}</svg>`;
 }
 
 /** PNG du bandeau, à la largeur demandée. `hauteur` : recadrage exact pour Google Wallet. */
-export async function bandePng(paliers: { points: number; libelle?: string }[], points: number, largeur: number, hauteur?: number): Promise<Buffer> {
+export async function bandePng(paliers: { points: number }[], points: number, largeur: number, hauteur?: number): Promise<Buffer> {
   const { default: sharp } = await import("sharp");
   return sharp(Buffer.from(bandeSignature(paliers, points, true)))
     .resize(largeur, hauteur ?? Math.round((largeur * BANDE.hauteur) / BANDE.largeur), { fit: "cover" })
