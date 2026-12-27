@@ -13,5 +13,6 @@
 | Taper le téléphone d'un autre ne montre jamais sa carte | `api.test.ts` |
 | Carte bloquée : ne gagne rien, ne se scanne pas | `points.test.ts`, `commandes.test.ts` |
 | Sans connexion, aucune page de gestion ne s'ouvre | Contrôle des cinq pages |
+| Le code PIN ne marche que sur un appareil autorisé ; cinq erreurs bloquent 15 minutes | `acces.test.ts` |
 | Le champ du panier accepte carte et code promo | Aperçu, avec un vrai code de la boutique |
 | Case décochée : aucune trace sur le site | `theme.test.ts` |

@@ -14,10 +14,10 @@
     "base": "node outils/base-locale.mjs",
     "local": "node outils/local.mjs",
     "demo": "tsx prisma/demo.ts",
-    "compte": "tsx outils/compte.ts",
+    "appareil": "tsx --env-file=.env.local outils/appareil.ts",
     "base:en-ligne": "node outils/base-en-ligne.mjs",
     "en-ligne": "node outils/en-ligne.mjs",
-    "compte:en-ligne": "tsx --env-file=.env.en-ligne outils/compte.ts",
+    "appareil:en-ligne": "tsx --env-file=.env.en-ligne outils/appareil.ts",
     "verifier": "node outils/verifier.mjs"
   },
   "dependencies": {

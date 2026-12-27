@@ -2,21 +2,32 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { verifierIdentifiants } from "@/lib/auth/connexion";
-import { hacherMotDePasse, motDePasseInvalide, verifierMotDePasse } from "@/lib/auth/motdepasse";
-import { estRole, fermerSession, ouvrirSession, verifierConnexion, verifierDirection } from "@/lib/auth/session";
-import { estDoublon, prisma } from "@/lib/db";
+import QRCode from "qrcode";
+import { autoriserAppareil, creerAcces, definirPin, renouvelerLien, verifierPin } from "@/lib/auth/appareils";
+import { estRole, fermerSession, garderAppareil, jetonAppareil, ouvrirSession, verifierDirection } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
 import { adresseIp, depasse } from "@/lib/fidelite/public";
 import { journaliser } from "@/lib/journal";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/resultat";
 
-const brut = (fd: FormData, nom: string) => { const v = fd.get(nom); return typeof v === "string" ? v : ""; };
+const limiter = async () => { if (await depasse(adresseIp(await headers()), "connexion", 30, 15)) throw new ErreurMetier("Trop d'essais. Réessaie dans 15 minutes."); };
+type Lien = { lien: string; qr: string };
+const avecQr = async (lien: string): Promise<Lien> => ({ lien, qr: await QRCode.toDataURL(lien, { margin: 2, width: 440 }) });
 
+export async function autoriserAction(jeton: string): Promise<Resultat> {
+  return executer(async () => {
+    await limiter();
+    await garderAppareil(await autoriserAppareil(typeof jeton === "string" ? jeton.slice(0, 100) : ""));
+    revalidatePath("/connexion");
+    return { ok: true };
+  });
+}
 export async function connexionAction(_: Resultat | null, fd: FormData): Promise<Resultat> {
   return executer(async () => {
-    if (await depasse(adresseIp(await headers()), "connexion", 30, 15)) throw new ErreurMetier("Trop d'essais. Réessaie dans 15 minutes.");
-    const u = await verifierIdentifiants(champ(fd, "email"), brut(fd, "motDePasse"));
+    await limiter();
+    const jeton = await jetonAppareil(), u = await verifierPin(jeton, champ(fd, "pin"));
     const role = estRole(u.role) ? u.role : "VENDEUR";
+    if (jeton) await garderAppareil(jeton);
     await ouvrirSession(u.id, role);
     redirect(role === "DIRECTION" ? "/" : "/scan");
   });
@@ -25,43 +36,47 @@ export async function deconnexionAction() {
   await fermerSession();
   redirect("/connexion");
 }
-export async function changerMotDePasseAction(fd: FormData): Promise<Resultat> {
-  return executer(async () => {
-    const u = await verifierConnexion();
-    if (await depasse(u.id, "motdepasse", 10, 60)) throw new ErreurMetier("Trop d'essais. Réessaie dans une heure.");
-    const compte = await prisma.utilisateur.findUniqueOrThrow({ where: { id: u.id } }), nouveau = brut(fd, "nouveau");
-    if (!(await verifierMotDePasse(brut(fd, "actuel"), compte.motDePasseHash))) throw new ErreurMetier("Mot de passe actuel incorrect.", { actuel: "Incorrect." });
-    const faux = motDePasseInvalide(nouveau);
-    if (faux) throw new ErreurMetier(faux, { nouveau: "10 caractères au moins." });
-    // Les autres appareils sont déconnectés.
-    await prisma.$transaction([prisma.utilisateur.update({ where: { id: u.id }, data: { motDePasseHash: await hacherMotDePasse(nouveau) } }), prisma.session.deleteMany({ where: { utilisateurId: u.id } })]);
-    await ouvrirSession(u.id, u.role);
-    return { ok: true, message: "Mot de passe changé." };
-  });
-}
-export async function creerCompteAction(fd: FormData): Promise<Resultat> {
+export async function changerPinAction(fd: FormData): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierDirection();
-    const nom = champ(fd, "nom"), email = champ(fd, "email").toLowerCase(), role = champ(fd, "role"), mdp = brut(fd, "motDePasse");
+    // Même limite que la connexion : cinq erreurs en 15 minutes.
+    await verifierPin(await jetonAppareil(), champ(fd, "actuel")).catch((e) => { throw e instanceof ErreurMetier ? new ErreurMetier(e.message, { actuel: "À vérifier." }) : e; });
+    await definirPin(champ(fd, "nouveau"));
+    // Les autres appareils devront taper le nouveau code.
+    await ouvrirSession(u.id, u.role);
+    await journaliser({ auteur: u, action: "acces.pin", resume: "Code PIN changé" });
+    return { ok: true, message: "Code PIN changé." };
+  });
+}
+export async function creerAccesAction(fd: FormData): Promise<Resultat<Lien>> {
+  return executer(async () => {
+    const u = await verifierDirection(), nom = champ(fd, "nom"), role = champ(fd, "role");
     const champs: Record<string, string> = {};
     if (!nom || nom.length > 60) champs.nom = "Indique un nom.";
-    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email)) champs.email = "Adresse e-mail invalide.";
-    if (motDePasseInvalide(mdp)) champs.motDePasse = "10 caractères au moins.";
     if (!estRole(role)) champs.role = "Choisis un rôle.";
     if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
-    await prisma.utilisateur.create({ data: { nom, email, role, motDePasseHash: await hacherMotDePasse(mdp) } }).catch((e) => { throw estDoublon(e) ? new ErreurMetier("Cet e-mail a déjà un compte.", { email: "Déjà utilisé." }) : e; });
-    await journaliser({ auteur: u, action: "compte.creation", resume: `Compte créé : ${nom} (${role.toLowerCase()})` });
+    const donnees = await avecQr(await creerAcces(nom, role));
+    await journaliser({ auteur: u, action: "acces.creation", resume: `Appareil ajouté : ${nom} (${role.toLowerCase()})` });
     revalidatePath("/reglages");
-    return { ok: true, message: "Compte créé." };
+    return { ok: true, donnees };
   });
 }
-export async function activerCompteAction(id: string, actif: boolean): Promise<Resultat> {
+export async function renouvelerLienAction(id: string): Promise<Resultat<Lien>> {
+  return executer(async () => {
+    const u = await verifierDirection(), c = await prisma.utilisateur.findUnique({ where: { id: String(id) } });
+    if (!c?.actif) throw new ErreurMetier("Cet accès est fermé.");
+    const donnees = await avecQr(await renouvelerLien(c.id));
+    await journaliser({ auteur: u, action: "acces.lien", resume: `Nouveau lien pour ${c.nom}` });
+    return { ok: true, donnees };
+  });
+}
+export async function activerAccesAction(id: string, actif: boolean): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierDirection();
-    if (id === u.id) throw new ErreurMetier("Tu ne peux pas fermer ton propre compte.");
+    if (id === u.id) throw new ErreurMetier("Tu ne peux pas fermer l'appareil que tu utilises.");
     const c = await prisma.utilisateur.update({ where: { id }, data: { actif } });
     if (!actif) await prisma.session.deleteMany({ where: { utilisateurId: id } });
-    await journaliser({ auteur: u, action: "compte.acces", resume: `${c.nom} : accès ${actif ? "ouvert" : "fermé"}` });
+    await journaliser({ auteur: u, action: "acces.etat", resume: `${c.nom} : accès ${actif ? "ouvert" : "fermé"}` });
     revalidatePath("/reglages");
     return { ok: true, message: actif ? "Accès ouvert." : "Accès fermé." };
   });

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { activerCompteAction } from "@/app/actions/compte";
+import { activerAccesAction } from "@/app/actions/compte";
 import { retirerPalierAction } from "@/app/actions/fidelite";
 import { BoutonAction } from "@/components/base";
 import { Icone } from "@/components/icones";
-import { ChangerMotDePasse, CreerCompte, EditerPalier, FormulaireReglages, RelierShopify } from "@/components/reglages";
+import { AjouterAppareil, ChangerPin, EditerPalier, FormulaireReglages, NouveauLien, RelierShopify } from "@/components/reglages";
 import { exigerDirection } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { lireProgramme } from "@/lib/fidelite/cartes";
@@ -17,7 +17,7 @@ const Etat = ({ ok, oui = "Relié", non = "À relier" }: { ok: boolean; oui?: st
 
 export default async function PageReglages() {
   const u = await exigerDirection();
-  const [p, r, comptes] = await Promise.all([lireProgramme(), raccordements(), prisma.utilisateur.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, nom: true, email: true, role: true, actif: true } })]);
+  const [p, r, acces] = await Promise.all([lireProgramme(), raccordements(), prisma.utilisateur.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, nom: true, role: true, actif: true, appareilHash: true } })]);
   return (
     <main className="page">
       <h1>Points et cadeaux</h1>
@@ -39,8 +39,8 @@ export default async function PageReglages() {
           </ul>
         </section>
         <section className="bloc">
-          <div className="entete"><h2>Accès</h2><CreerCompte /></div>
-          <ul className="liste">{comptes.map((c) => <li key={c.id}><div className="corps"><b>{c.nom}</b><span>{c.email}, {c.role === "DIRECTION" ? "direction" : "vendeur"}{!c.actif && ", accès fermé"}</span></div>{c.id === u.id ? <ChangerMotDePasse /> : <BoutonAction className="bt nu" action={activerCompteAction.bind(null, c.id, !c.actif)}>{c.actif ? "Fermer l'accès" : "Rouvrir"}</BoutonAction>}</li>)}</ul>
+          <div className="entete"><h2>Appareils</h2><AjouterAppareil /></div>
+          <ul className="liste">{acces.map((c) => <li key={c.id}><div className="corps"><b>{c.nom}</b><span>{c.role === "DIRECTION" ? "Direction" : "Vendeur"}{!c.actif ? ", accès fermé" : !c.appareilHash ? ", lien pas encore ouvert" : c.id === u.id ? ", cet appareil" : ""}</span></div>{c.actif && c.id !== u.id && <NouveauLien id={c.id} nom={c.nom} />}{c.id === u.id ? <ChangerPin /> : <BoutonAction className="bt nu" action={activerAccesAction.bind(null, c.id, !c.actif)}>{c.actif ? "Fermer" : "Rouvrir"}</BoutonAction>}</li>)}</ul>
         </section>
       </div>
     </main>
