@@ -4,10 +4,10 @@ import { hacherMotDePasse, motDePasseInvalide } from "@/lib/auth/motdepasse";
 import { prisma } from "@/lib/db";
 
 const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-let muet = false;
+let muet = false, question = "";
 const ecrire = (rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput.bind(rl);
-(rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = (s) => { if (!muet) ecrire(s); };
-const demander = (q: string, secret = false) => new Promise<string>((ok) => { rl.question(q, (r) => { muet = false; if (secret) console.log(); ok(r); }); muet = secret; });
+(rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = (s) => { if (!muet) ecrire(s); else if (question && s.includes(question)) process.stdout.write(question); };
+const demander = (q: string, secret = false) => new Promise<string>((ok) => { question = q; rl.question(q, (r) => { muet = false; if (secret) console.log(); ok(r); }); muet = secret; });
 
 async function principal() {
   const email = (await demander("E-mail : ")).trim().toLowerCase();

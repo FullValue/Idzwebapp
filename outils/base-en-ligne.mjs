@@ -17,8 +17,10 @@ const retirer = () => { if (fs.existsSync(F)) fs.writeFileSync(F, fs.readFileSyn
 async function demander() {
   if (!process.stdin.isTTY) stop("À lancer dans un terminal : la commande demande le mot de passe de la base.");
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  const mdp = await new Promise((ok) => { rl.question("Mot de passe de la base Supabase (il ne s'affiche pas) : ", ok); rl._writeToOutput = () => {}; });
-  rl.close(); console.log();
+  const q = "Colle le mot de passe de la base Supabase, puis Entrée (rien ne s'affiche) : ";
+  // La question reste visible si la fenêtre change de taille ; la saisie, jamais.
+  const mdp = await new Promise((ok) => { rl.question(q, ok); rl._writeToOutput = (t) => { if (t.includes(q)) process.stdout.write(q); }; });
+  rl.close(); console.log(mdp ? "\nReçu. Connexion à la base…" : "");
   if (!mdp) stop("Mot de passe vide, rien n'a été enregistré.");
   retirer();
   fs.appendFileSync(F, `DATABASE_URL="postgresql://postgres.${PROJET}:${encodeURIComponent(mdp)}@${HOTE}:6543/postgres"\n`, { mode: 0o600 });
