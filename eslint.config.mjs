@@ -1,4 +1,4 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
-export default defineConfig([...nextVitals, ...nextTs, globalIgnores([".next/**", "next-env.d.ts", "theme/**", ".base-locale/**", "lib/fidelite/images-wallet.ts", "lib/fidelite/monogramme.ts"])]);
+export default defineConfig([...nextVitals, ...nextTs, globalIgnores([".next/**", "next-env.d.ts", "theme/**", ".base-locale/**", "lib/fidelite/images-wallet.ts", "lib/fidelite/matieres.ts", "captures/**"])]);

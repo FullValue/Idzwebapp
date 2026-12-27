@@ -6,7 +6,7 @@ import { apercuCarte, type ApercuCarte } from "./apercu";
 import { lireProgramme } from "./cartes";
 import { etatReleve, releveFiable } from "./commandes";
 import { configApple, configGoogle, etatWallet, lienCarte, lienSite, urlPublique } from "./config";
-import { bandeSillage, dessinCadeau, paquet, TEINTES } from "./dessins";
+import { bandeSignature, dessinCadeau, noeud, paquet, TEINTES } from "./dessins";
 import { autreCarteDuTelephone } from "./doublons";
 import { lireNumero, solde } from "./parcours";
 
@@ -69,7 +69,7 @@ export async function programmePublic() {
     // Tant que les commandes ne sont pas relevées, le panier ne promet rien.
     panier: process.env.NODE_ENV !== "production" || releveFiable(await etatReleve()),
     paliers: p.paliers.map((x) => ({ points: x.points, libelle: x.libelle, description: x.description, icone: x.icone, dessin: dessinCadeau(x.icone, `p${x.points}`) })),
-    scene: { teintes: TEINTES, prochain: paquet("cible"), ferme: paquet("avenir"), ouvert: paquet("pris"), objets: ["FLACON", "ECHANTILLONS", "MYSTERE"].map((x, i) => dessinCadeau(x, `o${i}`)) },
+    scene: { teintes: TEINTES, prochain: paquet("cible"), ferme: paquet("avenir"), ouvert: paquet("pris"), noeud: noeud("or"), objets: ["FLACON", "ECHANTILLONS", "MYSTERE"].map((x, i) => dessinCadeau(x, `o${i}`)) },
   };
 }
 
@@ -90,7 +90,7 @@ export async function vueCarte(a: ApercuCarte) {
     messages: a.carte.envois.map((e) => ({ titre: e.titre, message: e.message, le: e.envoyeLe?.toISOString() ?? null })),
     historique: a.carte.mouvements.map((m) => ({ libelle: m.libelle, points: m.points, le: m.createdAt.toISOString() })),
     accordOffres: a.carte.accordOffres,
-    sillage: bandeSillage(a.paliers, a.points),
+    sillage: bandeSignature(a.paliers, a.points),
     qr: await qrSvg(a.carte.numero),
     lien: lienCarte(a.carte.jeton), site: lienSite(a.carte.jeton), snapchat: a.programme.lienSnapchat,
     wallets: { apple: etatWallet(!!configApple()), google: etatWallet(!!configGoogle()) },

@@ -1,71 +1,90 @@
-import { MONOGRAMME } from "./monogramme";
+import { nombre } from "@/lib/format";
+import { CHIFFRES, LOGO, SOIE, TEXTE, type Lettres } from "./matieres";
 
 /**
- * Le sillage : un flacon IDZ avance de cadeau en cadeau selon les points. Le
- * même dessin sert à la carte Wallet (image fixe), à la carte en ligne et au
- * site (animés par les classes `rt-`). SVG sans texte : aucune police à installer.
+ * Le bandeau de la carte : les cadeaux posés sur une ligne d'or qui rejoint le
+ * logo IDZ, sur une soie noire. Le même dessin sert à Apple et Google Wallet
+ * (image fixe, avec les points écrits), à la carte en ligne et au site (animés
+ * par les classes `rt-`). Tout est tracé : aucune police à installer.
  */
 export const BANDE = { largeur: 1125, hauteur: 432 }; // 375 x 144 points Apple, en x3
-const VUE = 4; // paquets visibles à la fois : au-delà, la vue suit le flacon
-const PAS = 226;
+/** Hauteur visible quand les points sont écrits à côté par la page. */
+const HAUTEUR_SEULE = 320;
+const VUE = 3; // paquets visibles à la fois : au-delà, la vue suit le prochain
 
-export const TEINTES = `<linearGradient id="or" x2="1" y2="1"><stop stop-color="#a88a5c"/><stop offset=".45" stop-color="#e2cfa9"/><stop offset="1" stop-color="#b99a69"/></linearGradient>
-<linearGradient id="creme"><stop stop-color="#faf6ee"/><stop offset=".62" stop-color="#efe7d9"/><stop offset="1" stop-color="#cfc3ae"/></linearGradient>
-<linearGradient id="ruban"><stop stop-color="#d9c29b"/><stop offset="1" stop-color="#ab8e66"/></linearGradient>
-<linearGradient id="jus" x2="0" y2="1"><stop stop-color="#f0d9a8"/><stop offset="1" stop-color="#b07f3c"/></linearGradient>
-<linearGradient id="verre"><stop stop-color="#fff" stop-opacity=".9"/><stop offset=".2" stop-color="#fff" stop-opacity=".3"/><stop offset=".8" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity=".7"/></linearGradient>
-<linearGradient id="bois"><stop stop-color="#0c0b0a"/><stop offset=".3" stop-color="#4a433b"/><stop offset=".55" stop-color="#1c1916"/><stop offset="1" stop-color="#0c0b0a"/></linearGradient>`;
+const degrade = (id: string, arrets: [number, string][], sens = 'x2="0" y2="1"') => `<linearGradient id="${id}" ${sens}>${arrets.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
+const OR: [number, string][] = [[0, "#7c5632"], [0.16, "#d9aa7a"], [0.34, "#f4d9b4"], [0.55, "#c8966a"], [0.8, "#e6bd90"], [1, "#7c5632"]];
+const BRONZE: [number, string][] = [[0, "#17110c"], [0.2, "#3a2b1f"], [0.5, "#271c14"], [0.78, "#3e2e21"], [1, "#140f0a"]];
+const BIAIS = 'x2="1" y2="1"', AILE = 'x2="1" y2=".3"', PLAT = 'x2="1" y2="0"';
+/** Dégradés communs, tirés de l'or du logo. */
+export const TEINTES = [
+  degrade("orh", OR), degrade("orv", OR, PLAT), degrade("brv", BRONZE, PLAT),
+  degrade("orb", [[0, "#8f6540"], [0.3, "#e2b688"], [0.48, "#f7e0c0"], [0.68, "#cf9f71"], [1, "#946a44"]], BIAIS),
+  degrade("noir", [[0, "#26211d"], [0.5, "#15120f"], [1, "#0b0908"]], BIAIS), degrade("noirc", [[0, "#332c26"], [1, "#191512"]]),
+  degrade("ora", [[0, "#8a603a"], [0.3, "#dcb083"], [0.62, "#f8e2c3"], [1, "#b98757"]], AILE), degrade("ori", [[0, "#3c2717"], [0.6, "#7a5433"], [1, "#a87a4f"]], PLAT), degrade("orn", [[0, "#94683f"], [0.38, "#f8e2c3"], [0.7, "#d5a678"], [1, "#7c5632"]], PLAT),
+  degrade("bra", [[0, "#1d1610"], [0.6, "#4a382a"], [1, "#2a1f16"]], AILE), degrade("bri", [[0, "#0d0a07"], [1, "#1d1610"]], PLAT), degrade("brn", [[0, "#1d1610"], [0.4, "#4a382a"], [1, "#1d1610"]], PLAT),
+].join("");
 
 type Etat = "pris" | "cible" | "avenir";
 
-/** Paquet cadeau dans un carré de 96 : ouvert (débloqué), clair (le prochain) ou sombre (plus tard). */
-export function paquet(etat: Etat): string {
-  const eteint = etat === "avenir";
-  const papier = eteint ? "#1f1d1b" : "url(#creme)", bord = eteint ? "#2b2826" : "url(#creme)", ruban = eteint ? "#3d3831" : "url(#ruban)";
-  const noeud = `<path d="M48 35C38 36 25 33 26 24c1-8 14-7 22 11 8-18 21-19 22-11 1 9-12 12-22 11Z" fill="none" stroke="${ruban}" stroke-width="5" stroke-linejoin="round"/>`;
-  const couvercle = `${noeud}<rect x="11" y="35" width="74" height="15" rx="2.500" fill="${bord}"/><rect x="42.500" y="35" width="11" height="15" fill="${ruban}"/>`;
-  const corps = `<path d="M15 50h66v33q0 4-4 4H19q-4 0-4-4Z" fill="${papier}"/><path d="M15 50h66v4H15Z" fill="#000" opacity=".16"/><rect x="42.500" y="50" width="11" height="37" fill="${ruban}"/>`;
-  if (etat === "pris") return `<g><g transform="translate(2 -13) rotate(-11 11 50)">${couvercle}</g>${corps}<circle cx="48" cy="69" r="13" fill="#000"/><path d="m42 69.500 4.200 4.200 8-8.700" fill="none" stroke="#fff" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-  return `${corps}${couvercle}`;
+/** Nœud de satin : deux boucles et leur attache, centré sur 0, large d'environ 430. */
+export function noeud(teinte: "or" | "br"): string {
+  const aile = (s: number) => `<g transform="scale(${s} 1)"><path d="M6-16C52-92 150-142 214-112C262-88 246-14 190 12C130 38 56 30 6 18Z" fill="url(#${teinte}a)"/><path d="M30-4C76-58 146-90 184-72C210-58 198-18 166-4C122 14 70 10 30-4Z" fill="url(#${teinte}i)"/></g>`;
+  return `${aile(-1)}${aile(1)}<path d="M-30-34C-10-42 10-42 30-34C36-10 36 12 30 36C10 43-10 43-30 36C-36 12-36-10-30-34Z" fill="url(#${teinte}n)"/>`;
 }
 
-/** Le flacon IDZ, dans un cadre de 100 x 150. */
-export const FLACON = `<rect x="24" y="0" width="52" height="45" rx="3" fill="url(#bois)"/><path d="M33 2v41M44 2v41M58 2v41M67 2v41" stroke="#000" stroke-opacity=".35" stroke-width="1.500"/><rect x="33" y="45" width="34" height="8" fill="url(#or)"/><rect x="6" y="52" width="88" height="96" rx="9" fill="url(#jus)"/><rect x="6" y="52" width="88" height="96" rx="9" fill="url(#verre)" stroke="#f7ead0" stroke-opacity=".75" stroke-width="1.600"/><rect x="18" y="62" width="64" height="70" rx="2" fill="#12100e"/><rect x="21.500" y="65.500" width="57" height="63" rx="1" fill="none" stroke="url(#or)" stroke-width="1"/><image href="${MONOGRAMME}" x="27" y="79" width="46" height="35"/>`;
+/** Paquet cadeau dans un carré de 96, posé à 87 : doré et ouvert (gagné), noir au ruban d'or (le prochain) ou éteint (plus tard). */
+export function paquet(etat: Etat): string {
+  const pris = etat === "pris", cible = etat === "cible", papier = pris ? "url(#orb)" : "url(#noir)", ruban = pris ? "#0d0b09" : cible ? "url(#orv)" : "url(#brv)";
+  const bord = pris ? "" : ` stroke="${cible ? "#b98a5e" : "#33281e"}" stroke-width=".8"`;
+  const couvercle = `<g transform="translate(48 24.500) scale(.142)">${noeud(etat === "avenir" ? "br" : "or")}</g><rect x="11" y="26" width="74" height="12.600" rx="1.200" fill="url(#${pris ? "orb" : "noirc"})"${bord}/><rect x="43.200" y="26" width="9.600" height="12.600" fill="${ruban}"/>`;
+  return `<rect x="15.500" y="38.600" width="65" height="48.400" fill="${papier}"${bord}/><rect x="15.500" y="38.600" width="65" height="2.600" opacity=".3"/><rect x="43.200" y="38.600" width="9.600" height="48.400" fill="${ruban}"/>${pris ? `<g transform="translate(0 -7.400) rotate(-9 11 38.600)">${couvercle}</g>` : couvercle}`;
+}
 
-export function bandeSillage(paliers: { points: number }[], points: number): string {
+/** Texte en tracés. Une lettre inconnue (emoji) est sautée. Trop long : réduit, puis coupé. */
+function ecrire(texte: string, x: number, y: number, o: { taille: number; couleur: string; lettres?: Lettres; espace?: number; max?: number; min?: number }): { svg: string; largeur: number } {
+  const { couleur, lettres = TEXTE, espace = 0, max = Infinity } = o;
+  let signes = [...texte.normalize("NFC")].filter((c) => lettres[c]), taille = o.taille;
+  const largeur = () => signes.reduce((n, c) => n + (lettres[c][0] * taille) / 100 + espace, 0) - espace;
+  if (largeur() > max) taille = Math.max(o.min ?? taille, (taille * max) / largeur());
+  if (largeur() > max) { while (signes.length > 1 && largeur() > max) signes = [...signes.slice(0, -2), "…"]; }
+  let dx = 0;
+  const traces = signes.map((c) => { const [l, d] = lettres[c], t = d && `<path transform="translate(${dx.toFixed(1)}) scale(${(taille / 100).toFixed(4)})" d="${d}"/>`; dx += (l * taille) / 100 + espace; return t; }).join("");
+  return { svg: `<g transform="translate(${x} ${y})" fill="${couleur}">${traces}</g>`, largeur: largeur() };
+}
+
+const etoile = (x: number, y: number, r: number) => `<path class="rt-etoile" d="M${x} ${y - r}Q${x + r * 0.12} ${y - r * 0.12} ${x + r} ${y}Q${x + r * 0.12} ${y + r * 0.12} ${x} ${y + r}Q${x - r * 0.12} ${y + r * 0.12} ${x - r} ${y}Q${x - r * 0.12} ${y - r * 0.12} ${x} ${y - r}Z" fill="#f8e2c3"/>`;
+
+/** `complet` : écrit aussi les points, le prochain cadeau et l'avancée (cartes Wallet). */
+export function bandeSignature(paliers: { points: number; libelle?: string }[], points: number, complet = false): string {
   const { largeur: L, hauteur: H } = BANDE;
-  const i = paliers.findIndex((p) => p.points > points);
-  const suivant = i < 0 ? paliers.length : i;
-  const avant = suivant ? paliers[suivant - 1].points : 0;
-  const part = i < 0 ? 1 : Math.max(0, points - avant) / (paliers[i].points - avant);
-  const debut = Math.max(0, Math.min(suivant - 1, paliers.length - VUE));
-  const X = (k: number) => 318 + (k - debut) * PAS;
-  // Centre du flacon : entre le dernier paquet ouvert et le prochain, selon les points.
-  const cx = suivant === 0 ? 84 + part * 86 : i < 0 ? Math.min(L - 70, X(paliers.length - 1) + 84) : X(suivant - 1) + 62 + part * (PAS - 152);
-  const sol = 322;
-  const cadeaux = paliers
-    .map((_, k) => {
-      if (k < debut || k > debut + VUE) return "";
-      const etat: Etat = k < suivant ? "pris" : k === suivant ? "cible" : "avenir";
-      const t = etat === "cible" ? 214 : 156, cy = sol - t * 0.405;
-      return `<ellipse cx="${X(k)}" cy="${sol + 3}" rx="${t * 0.44}" ry="7" fill="#000" opacity=".6"/><g transform="translate(${(X(k) - t / 2).toFixed(1)} ${(cy - t / 2).toFixed(1)}) scale(${(t / 96).toFixed(4)})"><g class="rt-${etat}">${paquet(etat)}</g></g>`;
-    })
-    .join("");
-  const y = 372, x = cx.toFixed(1);
-  const vague = (d: number, a: number) => `M-700 ${y + d}C${(cx - 420).toFixed(1)} ${y + d - a} ${(cx - 210).toFixed(1)} ${y + d + a} ${x} ${y + d - 6}`;
-  const gouttes = Array.from({ length: 9 }, (_, k) => `<circle cx="${(cx - 62 - k * 34).toFixed(1)}" cy="${y - 14 + Math.sin(k * 1.9) * 17}" r="${(4.6 - k * 0.38).toFixed(1)}" fill="#f4e3bd" opacity="${(0.85 - k * 0.085).toFixed(2)}"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}" width="${L}" height="${H}"><defs>
-<linearGradient id="trainee" gradientUnits="userSpaceOnUse" x1="${(cx - 520).toFixed(1)}" x2="${x}"><stop stop-color="#e3c994" stop-opacity="0"/><stop offset="1" stop-color="#f4e3bd"/></linearGradient>
-${TEINTES}</defs>
-<rect width="${L}" height="${H}" fill="#000"/><path d="M0 ${sol}H${L}" stroke="#fff" stroke-opacity=".16" stroke-width="2"/>${cadeaux}
-<g class="rt-porteur"><g class="rt-sillage" fill="none" stroke="url(#trainee)" stroke-linecap="round"><path d="${vague(0, 34)}" stroke-width="9" opacity=".34"/><path d="${vague(-7, 26)}" stroke-width="3"/><path d="${vague(11, -22)}" stroke-width="2" opacity=".6"/></g>${gouttes}
-<ellipse cx="${x}" cy="410" rx="56" ry="7" fill="#000" opacity=".6"/><g transform="translate(${(cx - 46).toFixed(1)} 268) scale(.92)"><g class="rt-flacon">${FLACON}</g></g></g></svg>`;
+  const trouve = paliers.findIndex((p) => p.points > points), suivant = trouve < 0 ? paliers.length : trouve;
+  const avant = suivant ? paliers[suivant - 1].points : 0, part = trouve < 0 ? 1 : Math.max(0, points - avant) / (paliers[trouve].points - avant);
+  const debut = Math.max(0, Math.min(suivant - 1, paliers.length - VUE)), sol = 262, l = 318, x = L - l - 40;
+  const X = (k: number) => 112 + (k - debut) * 212 + (k > suivant ? 14 : 0);
+  const cadeaux = paliers.map((_, k) => {
+    if (k < debut || k >= debut + VUE) return "";
+    const etat: Etat = k < suivant ? "pris" : k === suivant ? "cible" : "avenir", e = (etat === "cible" ? 196 : 132) / 74;
+    const lueurs = etat === "cible" ? `${X(k) > 130 ? etoile(X(k) - 112, 82, 13) : ""}${etoile(X(k) + 104, 56, 16)}${etoile(X(k) + 122, 112, 8)}` : "";
+    return `<g transform="translate(${(X(k) - 48 * e).toFixed(1)} ${(sol - 87 * e).toFixed(1)}) scale(${e.toFixed(4)})"><g class="rt-${etat}">${paquet(etat)}</g></g>${lueurs}`;
+  }).join("");
+  let bas = "";
+  if (complet) {
+    const n = ecrire(nombre(points).replace(/\s/g, "\u00a0"), 40, 396, { taille: 118, couleur: "url(#orb)", lettres: CHIFFRES });
+    const mot = ecrire(points > 1 ? "POINTS" : "POINT", 56 + n.largeur, 396, { taille: 25, couleur: "#dcb083", espace: 3.5 });
+    const g = Math.max(430, 56 + n.largeur + mot.largeur + 60), place = L - 40 - g;
+    const nom = trouve < 0 ? "Tous vos cadeaux sont gagnés" : (paliers[trouve].libelle ?? "");
+    const barre = (w: number, c: string) => `<rect x="${g.toFixed(1)}" y="384" width="${w.toFixed(1)}" height="8" rx="4" fill="${c}"/>`;
+    bas = `${n.svg}${mot.svg}${ecrire(nom, Math.round(g), 364, { taille: 38, couleur: "#fff", max: place, min: 28 }).svg}${barre(place, "#3a2b1f")}${barre(Math.max(8, place * part), "url(#orv)")}`;
+  }
+  const h = complet ? H : HAUTEUR_SEULE, haut = complet ? 0 : 20;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${haut} ${L} ${h}" width="${L}" height="${h}"><defs>${TEINTES}</defs><rect width="${L}" height="${H}"/><image href="${SOIE}" y="${haut}" width="${L}" height="${h}" preserveAspectRatio="none"/>${cadeaux}<rect y="${sol}" width="${x + 8}" height="9" fill="url(#orh)"/><image href="${LOGO.uri}" x="${x}" y="${(sol + 9 - l * LOGO.ratio * 0.795).toFixed(1)}" width="${l}" height="${(l * LOGO.ratio).toFixed(1)}"/>${bas}</svg>`;
 }
 
 /** PNG du bandeau, à la largeur demandée. `hauteur` : recadrage exact pour Google Wallet. */
-export async function bandePng(paliers: { points: number }[], points: number, largeur: number, hauteur?: number): Promise<Buffer> {
+export async function bandePng(paliers: { points: number; libelle?: string }[], points: number, largeur: number, hauteur?: number): Promise<Buffer> {
   const { default: sharp } = await import("sharp");
-  return sharp(Buffer.from(bandeSillage(paliers, points)))
+  return sharp(Buffer.from(bandeSignature(paliers, points, true)))
     .resize(largeur, hauteur ?? Math.round((largeur * BANDE.hauteur) / BANDE.largeur), { fit: "cover" })
     .png({ compressionLevel: 9 })
     .toBuffer();

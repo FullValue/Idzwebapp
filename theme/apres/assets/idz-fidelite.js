@@ -207,22 +207,22 @@
 
   /* ---------- Les cadeaux : trois paquets s'ouvrent l'un après l'autre, puis se rassemblent ---------- */
   const PAQUETS = [
-    { l: 104, h: 78, papier: 'url(#creme)', couvercle: 'url(#creme)', ruban: 'url(#ruban)', soie: '#ffffff', objet: 92 },
-    { l: 92, h: 92, papier: '#191817', couvercle: '#242220', ruban: 'url(#creme)', soie: '#d9c29b', objet: 88, filet: '#4a463f' },
-    { l: 116, h: 72, papier: 'url(#ruban)', couvercle: 'url(#ruban)', ruban: '#141312', soie: '#fffaf0', objet: 98 },
+    { l: 104, h: 78, papier: 'url(#noir)', couvercle: 'url(#noirc)', ruban: 'url(#orv)', soie: '#f4d9b4', objet: 92, filet: '#b98a5e' },
+    { l: 92, h: 92, papier: 'url(#orb)', couvercle: 'url(#orb)', ruban: '#0d0b09', soie: '#1f1914', objet: 88 },
+    { l: 116, h: 72, papier: 'url(#noir)', couvercle: 'url(#noirc)', ruban: 'url(#orv)', soie: '#f4d9b4', objet: 98, filet: '#b98a5e' },
   ];
   const TABLE = 252, OUVERTURE = 2300, FINAL = 3000;
   /* Chaque paquet est dessiné autour de son pied : x = 0 au centre, y = 0 sur la table. */
-  const dessinPaquet = (b, objet, i) => {
+  const dessinPaquet = (b, objet, i, noeud) => {
     const g = -b.l / 2, haut = -b.h, bord = b.filet ? `stroke="${b.filet}" stroke-width="1"` : '', dents = [0.02, 0.18, 0.34, 0.5, 0.66, 0.82, 0.98].map((x, k) => `L${(g + 4 + (b.l - 8) * x).toFixed(1)} ${haut - (k % 2 ? 15 : 5)}`).join('');
     return `<g data-paquet><clipPath id="fente${i}"><rect x="${g - 40}" y="-320" width="${b.l + 80}" height="${320 + haut + 6}"/></clipPath>
       <g data-soie><path d="M${g + 4} ${haut + 8}${dents}V${haut + 8}Z" fill="${b.soie}" opacity=".92"/></g>
       <g clip-path="url(#fente${i})"><g data-objet>${objet.replace('<svg ', `<svg x="${-b.objet / 2}" y="${-b.objet}" width="${b.objet}" height="${b.objet}" `)}</g></g>
       <path d="M${g} ${haut}H${-g}V-4q0 4-4 4H${g + 4}q-4 0-4-4Z" fill="${b.papier}" ${bord}/><path d="M${g} ${haut}h${b.l}v5H${g}Z" fill="#000" opacity=".18"/><rect data-bande x="-6.500" y="${haut}" width="13" height="${b.h}" fill="${b.ruban}"/>
       <g data-couvercle><rect x="${g - 5}" y="${haut - 17}" width="${b.l + 10}" height="19" rx="2.500" fill="${b.couvercle}" ${bord}/><rect x="-6.500" y="${haut - 17}" width="13" height="19" fill="${b.ruban}"/>
-        <g data-noeud transform="translate(0 ${haut - 17})"><path d="M0 0C-13 1-31-3-29-15-27-27-10-24 0 0 10-24 27-27 29-15 31-3 13 1 0 0Z" fill="none" stroke="${b.ruban}" stroke-width="6" stroke-linejoin="round"/><path d="M-2 0-17 11M2 0 17 11" stroke="${b.ruban}" stroke-width="5" stroke-linecap="round"/><rect x="-6" y="-7" width="12" height="10" rx="3" fill="${b.ruban}"/></g></g></g>`;
+        <g data-noeud transform="translate(0 ${haut - 17})"><g transform="translate(0 -3) scale(.16)">${noeud}</g></g></g></g>`;
   };
-  const scene = (p) => isoler(`<div class="fid-fete" role="img" aria-label="Des paquets cadeaux s'ouvrent et dévoilent des parfums"><svg viewBox="0 0 300 300" aria-hidden="true"><defs>${p.scene.teintes}</defs>${PAQUETS.map((b, i) => dessinPaquet(b, p.scene.objets[i], i)).join('')}</svg></div>`);
+  const scene = (p) => isoler(`<div class="fid-fete" role="img" aria-label="Des paquets cadeaux s'ouvrent et dévoilent des parfums"><svg viewBox="0 0 300 300" aria-hidden="true"><defs>${p.scene.teintes}</defs>${PAQUETS.map((b, i) => dessinPaquet(b, p.scene.objets[i], i, p.scene.noeud)).join('')}</svg></div>`);
   let trame = 0;
   const arreter = () => { cancelAnimationFrame(trame); trame = 0; };
   const rouler = () => {

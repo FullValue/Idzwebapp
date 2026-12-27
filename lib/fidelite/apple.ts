@@ -17,6 +17,7 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
   const [dernier, ...suite] = a.carte.envois;
   const anciens = suite.slice(0, 4);
   const reste = a.prochain && `${a.prochain.palier.libelle}, encore ${pluriel(a.prochain.manquants, "point")}`;
+  const snap = /snapchat\.com\/(?:add\/|@)?([\w.-]+)/i.exec(a.programme.lienSnapchat ?? "")?.[1];
   return {
     formatVersion: 1,
     passTypeIdentifier: ids.passTypeId,
@@ -34,20 +35,23 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
     voided: a.carte.statut !== "ACTIVE",
     barcodes: [{ format: "PKBarcodeFormatQR", message: a.carte.numero, messageEncoding: "iso-8859-1", altText: a.carte.numero }],
     storeCard: {
-      headerFields: [{ key: "points", label: "POINTS", value: a.points, changeMessage: "Vous avez maintenant %@ points" }],
+      // Les points et le prochain cadeau sont écrits en grand dans le bandeau.
+      headerFields: a.prochain ? [{ key: "manquants", label: "ENCORE", value: pluriel(a.prochain.manquants, "point") }] : [],
       primaryFields: [],
       // Au clic sur une notification, l'iPhone ouvre toujours la carte : la dernière offre est donc devant.
+      // Apple ne dessine qu'une ligne sous le bandeau.
       secondaryFields: a.offre ? [{ key: "offre", label: "DERNIÈRE OFFRE", value: a.offre.titre }] : [
-        { key: "prochain", label: "PROCHAIN CADEAU", value: a.prochain ? a.prochain.palier.libelle : "Parcours terminé" },
-        ...(a.prochain ? [{ key: "manquants", label: "ENCORE", value: pluriel(a.prochain.manquants, "point"), textAlignment: "PKTextAlignmentRight" }] : []),
+        { key: "siteDevant", label: "SITE", value: MARQUE.site.replace("https://", "") },
+        ...(snap ? [{ key: "snapDevant", label: "SNAPCHAT", value: snap, textAlignment: "PKTextAlignmentRight" }] : []),
       ],
       auxiliaryFields: [],
       backFields: [
         // Ce champ change : l'iPhone affiche son texte sur l'écran verrouillé.
         { key: "message", label: "Dernier message", value: dernier ? `${dernier.titre} : ${dernier.message}` : `Bienvenue chez ${MARQUE.nom}.`, changeMessage: "%@" },
+        { key: "points", label: "Vos points", value: a.points, changeMessage: "Vous avez maintenant %@ points" },
         ...(a.offre ? [champLien("profiter", "En profiter", "Voir l'offre et en profiter", lienSite(a.carte.jeton, "offre"))] : []),
         ...(anciens.length ? [{ key: "anciens", label: "Messages précédents", value: anciens.map((e) => `• ${e.titre} : ${e.message}`).join("\n\n") }] : []),
-        ...(a.offre && reste ? [{ key: "prochainDos", label: "Prochain cadeau", value: reste }] : []),
+        ...(reste ? [{ key: "prochainDos", label: "Prochain cadeau", value: reste }] : []),
         { key: "cadeaux", label: "Cadeaux à récupérer", value: a.disponibles.map((r) => `• ${r.libelle}`).join("\n") || "Aucun pour le moment" },
         { key: "paliers", label: "Vos cadeaux", value: a.paliers.map((p) => `${p.points} points : ${p.libelle}`).join("\n") },
         champLien("site", "Mes points sur le site", "Ouvrir le site IDZ", lienSite(a.carte.jeton)),

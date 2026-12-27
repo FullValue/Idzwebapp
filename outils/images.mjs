@@ -29,6 +29,4 @@ for (const [s, k] of [["", 1], ["@2x", 2], ["@3x", 3]]) {
   w[`logo${s}.png`] = await sharp(complet).resize({ width: 150 * k, height: 40 * k, fit: "inside" }).png({ compressionLevel: 9 }).toBuffer();
 }
 ecrire("lib/fidelite/images-wallet.ts", `/** Fabriqué par outils/images.mjs. Ne pas modifier à la main. */\nexport const IMAGES_WALLET: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(w).map(([n, b]) => [n, b.toString("base64")])), null, 1)};\n`);
-const petit = await sharp(mono).resize({ width: 150 }).png({ compressionLevel: 9, palette: true, colours: 64 }).toBuffer();
-ecrire("lib/fidelite/monogramme.ts", `/** Fabriqué par outils/images.mjs. */\nexport const MONOGRAMME = "data:image/png;base64,${petit.toString("base64")}";\n`);
-console.log("logos prêts", petit.length, "octets pour le monogramme");
+console.log("logos prêts");

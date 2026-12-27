@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chiffrer, dechiffrer } from "@/lib/chiffrement";
 import { saisieVersCents } from "@/lib/format";
-import { bandeSillage, dessinCadeau } from "@/lib/fidelite/dessins";
+import { bandePng, bandeSignature, dessinCadeau } from "@/lib/fidelite/dessins";
 import { avancer, composer, heureConvenable, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsPourMontant } from "@/lib/fidelite/parcours";
 
 const P = [100, 250, 500, 1000].map((points) => ({ id: String(points), points, libelle: `Cadeau ${points}`, icone: "CADEAU" }));
@@ -57,13 +57,23 @@ describe("messages", () => {
   });
 });
 describe("divers", () => {
-  it("dessins : coffres ouverts, éclairés, fermés ; types inconnus acceptés", () => {
-    const s = bandeSillage(P, 120);
+  it("dessins : cadeaux gagnés, prochain, plus tard ; types inconnus acceptés", () => {
+    const s = bandeSignature(P, 120);
     expect(s.match(/class="rt-pris"/g)).toHaveLength(1);
     expect(s.match(/class="rt-cible"/g)).toHaveLength(1);
-    expect(s.match(/class="rt-avenir"/g)).toHaveLength(2);
-    expect(bandeSillage([], 0)).toContain("<svg");
+    expect(s.match(/class="rt-avenir"/g)).toHaveLength(1);
+    // Trois paquets visibles : au bout, les derniers.
+    expect(bandeSignature(P, 5000).match(/class="rt-pris"/g)).toHaveLength(3);
+    expect(bandeSignature([], 0)).toContain("<svg");
     expect(dessinCadeau("INCONNU", "1")).toContain("<svg");
+  });
+  it("bandeau Wallet : bonnes tailles, nom de cadeau étrange ou très long accepté", async () => {
+    const noms = [{ points: 100, libelle: "🎁 Coffret <découverte> & « œuvre » de dix parfums d'exception à choisir en boutique" }];
+    const s = bandeSignature(noms, 12_345, true) + bandeSignature(noms, 10, true);
+    expect(s).not.toMatch(/NaN|undefined|découverte/);
+    const { default: sharp } = await import("sharp");
+    const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(noms, 10, l, h)).metadata(); return [m.width, m.height]; };
+    expect([await t(1125), await t(375), await t(1032, 336)]).toEqual([[1125, 432], [375, 144], [1032, 336]]);
   });
   it("chiffrement aller-retour, texte illisible en base", () => {
     process.env.CHIFFREMENT_CLE = Buffer.alloc(32, 1).toString("base64");

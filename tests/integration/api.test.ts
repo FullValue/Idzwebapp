@@ -97,16 +97,17 @@ describe("Apple Wallet", () => {
     const p = await pass(c.id);
     expect(p.barcodes[0].message).toBe(c.numero);
     expect(JSON.stringify(p.barcodes)).not.toContain(c.jeton);
-    expect(p.storeCard.headerFields[0].value).toBe(60);
-    expect(p.storeCard.secondaryFields.map((f) => f.value)).toEqual(["Premier cadeau", "40 points"]);
-    expect(p.storeCard.backFields[0]).toMatchObject({ key: "message", changeMessage: "%@" });
+    expect(p.storeCard.headerFields[0]).toMatchObject({ label: "ENCORE", value: "40 points" });
+    expect(p.storeCard.secondaryFields.map((f) => f.value)).toEqual(["idzfragrances.fr", "idz-fragrances"]);
+    expect(p.storeCard.backFields.slice(0, 2)).toMatchObject([{ key: "message", changeMessage: "%@" }, { key: "points", value: 60, changeMessage: "Vous avez maintenant %@ points" }]);
+    expect(p.storeCard.backFields.find((f) => f.key === "prochainDos")?.value).toBe("Premier cadeau, encore 40 points");
   });
   it("offre devant la carte dès l'envoi, 30 jours, avec son lien ; retirée si le client arrête les offres", async () => {
     const c = await nouvelle();
     const envoi = (titre: string, plus: object) => prisma.envoi.create({ data: { carteId: c.id, titre, message: "Texte.", prevuLe: new Date(), envoyeLe: new Date(), statut: "ENVOYE", cleUnique: titre, ...plus } });
     await envoi("Vieille offre", { envoyeLe: new Date(Date.now() - 31 * 86_400_000) });
     await envoi("Suivi", { declencheur: "ACHAT" });
-    expect((await pass(c.id)).storeCard.secondaryFields[0].label).toBe("PROCHAIN CADEAU");
+    expect((await pass(c.id)).storeCard.secondaryFields[0].label).toBe("SITE");
     await envoi("-20 % ce week-end", { statut: "EN_COURS", envoyeLe: new Date(Date.now() + 1000) });
     const s = (await pass(c.id)).storeCard;
     expect(s.secondaryFields).toEqual([{ key: "offre", label: "DERNIÈRE OFFRE", value: "-20 % ce week-end" }]);
@@ -116,7 +117,7 @@ describe("Apple Wallet", () => {
     expect(lien.attributedValue).toMatch(/^<a href="[^"]+">/);
     expect((await vueParJeton(c.jeton))!.offre).toMatchObject({ titre: "-20 % ce week-end" });
     await prisma.carte.update({ where: { id: c.id }, data: { accordOffres: false } });
-    expect((await pass(c.id)).storeCard.secondaryFields[0].label).toBe("PROCHAIN CADEAU");
+    expect((await pass(c.id)).storeCard.secondaryFields[0].label).toBe("SITE");
   });
 
   /** Certificat jetable : il prouve la fabrication, seul celui d'Apple est accepté par un iPhone. */
