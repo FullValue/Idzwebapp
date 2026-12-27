@@ -42,7 +42,7 @@ export function paquet(etat: Etat): string {
 }
 
 /** Texte en tracés. Une lettre inconnue (emoji) est sautée. Trop long : réduit, puis coupé. */
-function ecrire(texte: string, x: number, y: number, o: { taille: number; couleur: string; lettres?: Lettres; espace?: number; max?: number; min?: number }): { svg: string; largeur: number } {
+function ecrire(texte: string, x: number, y: number, o: { taille: number; couleur: string; lettres?: Lettres; espace?: number; max?: number; min?: number; gras?: boolean }): { svg: string; largeur: number } {
   const { couleur, lettres = TEXTE, espace = 0, max = Infinity } = o;
   let signes = [...texte.normalize("NFC")].filter((c) => lettres[c]), taille = o.taille;
   const largeur = () => signes.reduce((n, c) => n + (lettres[c][0] * taille) / 100 + espace, 0) - espace;
@@ -50,7 +50,7 @@ function ecrire(texte: string, x: number, y: number, o: { taille: number; couleu
   if (largeur() > max) { while (signes.length > 1 && largeur() > max) signes = [...signes.slice(0, -2), "…"]; }
   let dx = 0;
   const traces = signes.map((c) => { const [l, d] = lettres[c], t = d && `<path transform="translate(${dx.toFixed(1)}) scale(${(taille / 100).toFixed(4)})" d="${d}"/>`; dx += (l * taille) / 100 + espace; return t; }).join("");
-  return { svg: `<g transform="translate(${x} ${y})" fill="${couleur}">${traces}</g>`, largeur: largeur() };
+  return { svg: `<g transform="translate(${x} ${y})" fill="${couleur}"${o.gras ? ` stroke="${couleur}" stroke-width="5.500" stroke-linejoin="round"` : ""}>${traces}</g>`, largeur: largeur() };
 }
 
 const etoile = (x: number, y: number, r: number) => `<path class="rt-etoile" d="M${x} ${y - r}Q${x + r * 0.12} ${y - r * 0.12} ${x + r} ${y}Q${x + r * 0.12} ${y + r * 0.12} ${x} ${y + r}Q${x - r * 0.12} ${y + r * 0.12} ${x - r} ${y}Q${x - r * 0.12} ${y - r * 0.12} ${x} ${y - r}Z" fill="#f8e2c3"/>`;
@@ -91,7 +91,7 @@ export function bandeSignature(paliers: { points: number }[], points: number, fo
     // Première info à gauche, la suivante à droite, comme Apple le fait sous un bandeau.
     const lignes = infos.slice(0, 2).map((f, k) => {
       const poser = (t: string, y: number, o: Parameters<typeof ecrire>[3]) => { const max = infos.length > 1 ? (k ? 330 : 660) : L - 80, m = ecrire(t, 0, y, { ...o, max, min: o.taille * 0.72 }); return ecrire(t, k ? L - 40 - m.largeur : 40, y, { ...o, max, min: o.taille * 0.72 }).svg; };
-      return poser(f.label, 474, { taille: 34, couleur: "#dcb083", espace: 1.5 }) + poser(f.value, 532, { taille: 50, couleur: "#fff" });
+      return poser(f.label, 488, { taille: 34, couleur: "#dcb083", espace: 2.5, gras: true }) + poser(f.value, 546, { taille: 50, couleur: "#fff" });
     }).join("");
     return cadre(AFFICHE.largeur, AFFICHE.hauteur, 0, `<g transform="translate(0 150) scale(${(AFFICHE.largeur / L).toFixed(4)})">${corps}${lignes}</g>`);
   }
