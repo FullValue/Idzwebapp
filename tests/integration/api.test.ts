@@ -98,6 +98,9 @@ describe("Apple Wallet", () => {
     expect(p.barcodes[0].message).toBe(c.numero);
     expect(JSON.stringify(p.barcodes)).not.toContain(c.jeton);
     expect(p.storeCard.headerFields).toHaveLength(1);
+    // iOS 27 : le numéro sous le QR code ; les autres infos sont dans l'image.
+    expect(p.posterGeneric.primaryFields.map((f) => f.value)).toEqual([c.numero]);
+    expect(p.posterGeneric.backFields).toBe(p.storeCard.backFields);
     expect(p.storeCard.secondaryFields.map((f) => f.value)).toEqual(["Premier cadeau", "40 points"]);
     expect(p.storeCard.backFields.slice(0, 2)).toMatchObject([{ key: "message", changeMessage: "%@" }, { key: "points", value: 60, changeMessage: "Vous avez maintenant %@ points" }]);
     expect(p.storeCard.backFields.find((f) => f.key === "prochainDos")?.value).toBe("Premier cadeau, encore 40 points");

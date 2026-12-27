@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chiffrer, dechiffrer } from "@/lib/chiffrement";
 import { saisieVersCents } from "@/lib/format";
-import { bandePng, bandeSignature, dessinCadeau } from "@/lib/fidelite/dessins";
+import { affichePng, bandePng, bandeSignature, dessinCadeau } from "@/lib/fidelite/dessins";
 import { avancer, composer, heureConvenable, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsPourMontant } from "@/lib/fidelite/parcours";
 
 const P = [100, 250, 500, 1000].map((points) => ({ id: String(points), points, libelle: `Cadeau ${points}`, icone: "CADEAU" }));
@@ -68,9 +68,11 @@ describe("divers", () => {
     expect(dessinCadeau("INCONNU", "1")).toContain("<svg");
   });
   it("bandeau Wallet : bonnes tailles, grands nombres et tous les cadeaux gagnés acceptés", async () => {
-    for (const [paliers, points] of [[P, 0], [P, 1000], [[{ points: 20_000 }], 12_345], [[], 5]] as const) expect(bandeSignature([...paliers], points, true)).not.toMatch(/NaN|undefined|width="-/);
+    for (const [paliers, points] of [[P, 0], [P, 1000], [[{ points: 20_000 }], 12_345], [[], 5]] as const) for (const forme of ["bande", "affiche"] as const) expect(bandeSignature([...paliers], points, forme)).not.toMatch(/NaN|undefined|width="-/);
     const { default: sharp } = await import("sharp");
     const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(P, 10, l, h)).metadata(); return [m.width, m.height]; };
+    const m = await sharp(await affichePng(P, 10, [{ label: "PROCHAIN CADEAU", value: "🎁 Coffret <découverte> de dix parfums d'exception à choisir en boutique" }, { label: "ENCORE", value: "90 points" }], 3)).metadata();
+    expect([m.width, m.height]).toEqual([1074, 1344]);
     expect([await t(1125), await t(375), await t(1032, 336)]).toEqual([[1125, 432], [375, 144], [1032, 336]]);
   });
   it("chiffrement aller-retour, texte illisible en base", () => {

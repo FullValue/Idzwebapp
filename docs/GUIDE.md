@@ -48,6 +48,7 @@ Identifiant `pass.fr.idzfragrances.fidelite`, équipe `4692QV62N6`. À renouvele
 
 ## Bon à savoir
 
+- La carte Apple contient deux formats. iOS 27 et après : numéro client en doré sous le QR code. iPhone plus anciens : même disposition, numéro en noir dans le cadre du QR code (Apple impose la couleur).
 - Au clic sur une notification, l'iPhone ouvre toujours la carte, jamais un site. L'offre est donc écrite devant la carte pendant 30 jours, avec un lien au dos.
 - Tant que les commandes Shopify ne se lisent pas, le panier ne promet aucun point.
 - Un paiement express lancé hors du panier ne porte pas le numéro de carte : ses points s'ajoutent à la main.
