@@ -5,7 +5,7 @@
 | Je veux… | Où |
 | --- | --- |
 | Ajouter un achat | **Scanner** : lire le QR code (ou taper le numéro), taper le montant payé, valider. |
-| Remettre un cadeau | **Scanner**, puis « Remettre ». Un cadeau ne se remet qu'une fois. |
+| Remettre un cadeau | **Scanner**, puis « Remettre », ou « -10 % » si le client préfère la remise (à faire en caisse). L'un ou l'autre, une seule fois. |
 | Offrir ou retirer des points | **Clients**, bouton « + » sur la ligne. |
 | Retrouver un client | **Clients** : nom, téléphone, e-mail ou numéro de carte. |
 | Prévenir un groupe | **Notifications** : le nombre de clients touchés s'affiche avant l'envoi. Les groupes partent entre 9 h et 20 h. |
@@ -23,6 +23,8 @@ npm run local
 App : http://localhost:3100. Site avec la carte : http://localhost:3200 (paiement coupé). Code PIN d'essai : `PIN_ESSAI` dans `prisma/demo.ts`. Vérifications complètes : `npm run verifier`.
 
 ## Mettre en ligne (seulement après accord)
+
+Les 10 cadeaux du programme : `npm run cadeaux:en-ligne`, une seule fois. Ensuite, tout se change dans **Cadeaux**.
 
 1. **Base Supabase** : organisation « IDZ », projet `ugcwqacgzxvwqxxedgoq`, en Irlande (`eu-west-1`). L'app est donc réglée sur la région voisine de Vercel (`dub1`). Les 19 tables ont été créées le 27 décembre 2026, toutes fermées à l'API publique. Reste à donner l'adresse à l'app : `npm run base:en-ligne` demande le mot de passe de la base (Supabase > Connect > Reset database password s'il est perdu), le garde dans `.env.en-ligne`, vérifie, et ajoute les tables des versions suivantes. Même adresse dans les variables Vercel, avec les autres noms de `.env.example`. La tâche toutes les 15 minutes demande la formule Pro de Vercel. La formule gratuite de Supabase ne garde pas de sauvegarde : à revoir avant d'avoir de vrais clients.
 2. **Domaine** : `fidelite.idzfragrances.fr` (proposé), dans `APP_URL_PUBLIQUE`. **Ne plus en changer ensuite** : les cartes déjà installées y reviennent chercher leurs points.

@@ -5,6 +5,7 @@ import { Icone } from "@/components/icones";
 import { ChangerPin, EditerPalier, FormulaireReglages, RelierShopify } from "@/components/reglages";
 import { exigerDirection } from "@/lib/auth/session";
 import { lireProgramme } from "@/lib/fidelite/cartes";
+import { remiseAuChoix } from "@/lib/fidelite/parcours";
 import { dessinCadeau } from "@/lib/fidelite/dessins";
 import { dateHeure, pluriel } from "@/lib/format";
 import { MARQUE } from "@/lib/marque";
@@ -22,7 +23,7 @@ export default async function PageReglages() {
       <div className="deux">
         <section className="bloc">
           <div className="entete"><h2>Cadeaux</h2><EditerPalier /></div>
-          <ul className="liste">{p.paliers.map((x) => <li key={x.id}><span className="dessin" dangerouslySetInnerHTML={{ __html: dessinCadeau(x.icone, x.id) }} /><div className="corps"><b>{x.libelle}</b><span>{pluriel(x.points, "point")}{x.description && `. ${x.description}`}</span></div><EditerPalier p={x} /><BoutonAction className="bt danger rond" action={retirerPalierAction.bind(null, x.id)} confirmer={{ titre: "Retirer ce cadeau ?", texte: `« ${x.libelle} » ne sera plus à gagner. Les clients qui l'ont déjà débloqué le gardent.`, bouton: "Retirer" }}><Icone nom="corbeille" /><span className="cache">Retirer {x.libelle}</span></BoutonAction></li>)}</ul>
+          <ul className="liste">{p.paliers.map((x) => <li key={x.id}><span className="dessin" dangerouslySetInnerHTML={{ __html: dessinCadeau(x.icone, x.id) }} /><div className="corps"><b>{x.libelle}</b><span>{pluriel(x.points, "point")}{x.remise && `, ou ${remiseAuChoix(x)}`}{x.description && `. ${x.description}`}</span></div><EditerPalier p={x} /><BoutonAction className="bt danger rond" action={retirerPalierAction.bind(null, x.id)} confirmer={{ titre: "Retirer ce cadeau ?", texte: `« ${x.libelle} » ne sera plus à gagner. Les clients qui l'ont déjà débloqué le gardent.`, bouton: "Retirer" }}><Icone nom="corbeille" /><span className="cache">Retirer {x.libelle}</span></BoutonAction></li>)}</ul>
         </section>
         <FormulaireReglages p={p} />
       </div>

@@ -57,12 +57,12 @@ export async function actualiserVentesAction(): Promise<Resultat> {
     return { ok: true };
   });
 }
-export async function remettreCadeauAction(id: string): Promise<Resultat> {
+export async function remettreCadeauAction(id: string, choix: "CADEAU" | "REMISE" = "CADEAU"): Promise<Resultat> {
   return executer(async () => {
-    const r = await remettreRecompense(id, await verifierConnexion());
+    const r = await remettreRecompense(id, await verifierConnexion(), choix === "REMISE" ? "REMISE" : "CADEAU");
     envoyerEnsuite(r.carteId);
     rafraichir();
-    return { ok: true, message: `Cadeau remis : ${r.libelle}.` };
+    return { ok: true, message: choix === "REMISE" ? `Remise de ${r.remise} % utilisée.` : `Cadeau remis : ${r.libelle}.` };
   });
 }
 
@@ -151,8 +151,10 @@ export async function palierAction(id: string | null, fd: FormData): Promise<Res
     else if (p.paliers.some((x) => x.points === points && x.id !== id)) champs.points = "Un autre cadeau a déjà ce nombre de points.";
     if (libelle.length < 2 || libelle.length > 60) champs.libelle = "De 2 à 60 caractères.";
     if (description.length > 140) champs.description = "140 caractères au plus.";
+    const entier = (nom: string, max: number, quoi: string) => { const v = champ(fd, nom); if (!v) return null; const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > max) champs[nom] = quoi; return n; };
+    const remise = entier("remise", 90, "De 1 à 90 %, ou vide."), remiseDes = entier("remiseDes", 100_000, "Un montant en euros, ou vide.");
     if (Object.keys(champs).length) throw new ErreurMetier("Ce cadeau est à corriger.", champs);
-    const data = { points, libelle, description: description || null, icone: estIconePalier(icone) ? icone : "CADEAU" };
+    const data = { points, libelle, description: description || null, icone: estIconePalier(icone) ? icone : "CADEAU", remise, remiseDes: remise ? remiseDes : null };
     if (id) await prisma.palier.update({ where: { id }, data });
     else await prisma.palier.create({ data });
     await journaliser({ auteur: u, action: "palier", resume: `Cadeau à ${points} points : ${libelle}` });

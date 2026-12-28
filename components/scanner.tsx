@@ -4,8 +4,8 @@ import { actualiserVentesAction, ajouterAchatAction, lireCarteAction, rattacherV
 import type { CarteScannee } from "@/lib/fidelite/cartes";
 import { dansPhrase, lireNumero, pointsPourMontant, prochainPalier } from "@/lib/fidelite/parcours";
 import { dateHeure, euros, nombre, pluriel, saisieVersCents } from "@/lib/format";
-import { annoncer, BoutonAction } from "./base";
-import { AjouterPoints } from "./cartes";
+import { annoncer } from "./base";
+import { AjouterPoints, Remettre } from "./cartes";
 import { Icone } from "./icones";
 
 /** Lecture par la caméra. L'image reste sur l'appareil. */
@@ -129,7 +129,7 @@ export function Scanner({ direction, numeroInitial }: { direction: boolean; nume
         </section>
       )}
       {carte.recompenses.length > 0 && (
-        <section className="bloc"><h2>Cadeaux à remettre</h2><ul className="liste">{carte.recompenses.map((r) => <li key={r.id}><div className="corps"><b>{r.libelle}</b></div><BoutonAction action={async () => { const x = await remettreCadeauAction(r.id); await relire(); return x; }} confirmer={{ titre: "Remettre ce cadeau ?", texte: `${r.libelle}, pour ${carte.prenom}. Un cadeau ne se remet qu'une fois.`, bouton: "Oui, il est remis" }}>Remettre</BoutonAction></li>)}</ul></section>
+        <section className="bloc"><h2>Cadeaux à remettre</h2><ul className="liste">{carte.recompenses.map((r) => <Remettre key={r.id} r={r} prenom={carte.prenom} remettre={async (choix) => { const x = await remettreCadeauAction(r.id, choix); await relire(); return x; }} />)}</ul></section>
       )}
       <div className="actions"><button type="button" className={gain ? "bt" : "bt clair"} onClick={() => setCarte(null)}><Icone nom="scan" />Scanner une autre carte</button>{direction && <AjouterPoints id={carte.id} nom={carte.prenom} solde={carte.total} surFait={() => void relire()} />}</div>
     </>

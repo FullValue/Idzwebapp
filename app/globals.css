@@ -147,3 +147,4 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 @media print { .tete, .onglets { display: none; } }
 .fen-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fen > div { min-height: 0; max-height: 92dvh; }
+.remettre { flex-wrap: wrap; } .remettre .corps { flex-basis: 150px; }

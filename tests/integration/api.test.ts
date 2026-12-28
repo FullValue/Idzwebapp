@@ -48,7 +48,7 @@ describe("API publique", () => {
   });
   it("numéro tapé : points sans identité ; inconnu ou bloqué refusé", async () => {
     const c = await nouvelle();
-    expect(await (await numero(requete({ numero: ` ${c.numero.toLowerCase().replaceAll("-", " ")} ` }))).json()).toEqual({ numero: c.numero, points: 0 });
+    expect(await (await numero(requete({ numero: ` ${c.numero.toLowerCase().replaceAll("-", " ")} ` }))).json()).toEqual({ numero: c.numero, points: 0, total: 0 });
     expect((await numero(requete({ numero: "IDZ-0000-0000" }))).status).toBe(404);
     await prisma.carte.update({ where: { id: c.id }, data: { statut: "BLOQUEE" } });
     expect((await numero(requete({ numero: c.numero }))).status).toBe(404);

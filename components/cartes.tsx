@@ -3,7 +3,9 @@ import { useState } from "react";
 import { ajusterPointsAction, creerCarteAction, messageDirectAction, modifierCarteAction } from "@/app/actions/fidelite";
 import { pluriel } from "@/lib/format";
 import { TEXTE_ACCORD } from "@/lib/marque";
-import { Champ, FenetreFormulaire, Zone } from "./base";
+import { remiseAuChoix } from "@/lib/fidelite/parcours";
+import type { Resultat } from "@/lib/resultat";
+import { BoutonAction, Champ, FenetreFormulaire, Zone } from "./base";
 import { Icone } from "./icones";
 
 type Personne = { prenom: string; nom: string; telephone: string; email: string };
@@ -52,3 +54,16 @@ export const EnvoyerMessage = ({ id, prenom, possible }: { id: string; prenom: s
     <CleUnique /><Champ nom="titre" libelle="Titre" maxLength={60} /><Zone nom="message" libelle="Message" maxLength={240} />
   </FenetreFormulaire>
 );
+
+type ARemettre = { id: string; libelle: string; remise: number | null; remiseDes: number | null };
+/** Le client choisit : le cadeau, ou la remise proposée à la place. L'un ou l'autre, une seule fois. */
+export function Remettre({ r, prenom, detail, disabled, remettre }: { r: ARemettre; prenom: string; detail?: string; disabled?: boolean; remettre: (choix: "CADEAU" | "REMISE") => Promise<Resultat> }) {
+  const ou = remiseAuChoix(r);
+  return (
+    <li className="remettre">
+      <div className="corps"><b>{r.libelle}</b>{ou && <span>Ou {ou}</span>}{detail && <span>{detail}</span>}</div>
+      {ou && <BoutonAction className="bt clair" disabled={disabled} action={() => remettre("REMISE")} confirmer={{ titre: `Utiliser la remise de ${r.remise} % ?`, texte: `À la place de : ${r.libelle}.${r.remiseDes ? ` Vérifie que l'achat atteint ${r.remiseDes} €.` : ""} Fais la remise en caisse : elle ne sert qu'une fois.`, bouton: "Oui, remise faite" }}>-{r.remise} %</BoutonAction>}
+      <BoutonAction disabled={disabled} action={() => remettre("CADEAU")} confirmer={{ titre: "Remettre ce cadeau ?", texte: `${r.libelle}, pour ${prenom}. Un cadeau ne se remet qu'une fois.`, bouton: "Oui, il est remis" }}>Remettre</BoutonAction>
+    </li>
+  );
+}

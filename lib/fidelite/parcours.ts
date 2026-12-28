@@ -19,6 +19,9 @@ export const positionDe = (c: { pointsTotal: number; pointsBase: number; tour: n
 /** Points du tour en cours : ils placent le client sur le chemin des cadeaux. Partout où un client lit ses points, montrer `pointsTotal`, qui ne repart jamais à zéro. */
 export const solde = (c: { pointsTotal: number; pointsBase: number }) => Math.max(0, c.pointsTotal - c.pointsBase);
 
+/** Ce que le client peut préférer au cadeau : « -10 % dès 150 € d'achat ». */
+export const remiseAuChoix = (p: { remise: number | null; remiseDes: number | null }) => (p.remise ? `-${p.remise}\u00a0%${p.remiseDes ? ` dès ${p.remiseDes}\u00a0€ d'achat` : ""}` : null);
+
 /** Partie entière de (montant payé × points par euro). */
 export function pointsPourMontant(montantCents: number, pointsParEuro: number): number {
   if (!Number.isFinite(montantCents) || montantCents <= 0) return 0;

@@ -55,7 +55,7 @@
     const numero = lire(CLES.numero);
     if (!numero || invite || (carte && carte.numero === numero)) return;
     const r = await appeler('/numero', { numero }).catch(() => null);
-    if (r && r.ok) invite = { numero: r.numero, points: r.points };
+    if (r && r.ok) invite = { numero: r.numero, points: r.points, total: r.total };
     else if (r && r.code === 404) ecrire(CLES.numero, null);
   };
   let preparation = null;
@@ -70,6 +70,8 @@
 
   /* Un numéro tapé passe avant la carte de l'appareil : on peut acheter pour une autre carte. */
   const active = () => invite || (carte && carte.active ? carte : null);
+  /* `points` : place dans le tour de cadeaux. Le total, seul montré, ne repart jamais à zéro. */
+  const total = (c) => c.total ?? c.points, base = (c) => total(c) - c.points;
   const prochain = (points) => programme.paliers.find((p) => p.points > points);
   const offreNouvelle = () => !!(!invite && carte && carte.active && carte.offre && lire(CLES.offre) !== carte.offre.id);
 
@@ -79,7 +81,7 @@
     if (!programme) return;
     const c = active(), p = c && prochain(c.points), mettre = (s, t) => { $(s, barre).textContent = t; };
     barre.classList.toggle('is-client', !!c);
-    mettre('[data-fid-solde]', c ? nombre(c.points) : '');
+    mettre('[data-fid-solde]', c ? nombre(total(c)) : '');
     if (offreNouvelle()) {
       mettre('[data-fid-titre]', carte.offre.titre);
       mettre('[data-fid-texte]', `${carte.prenom}, une offre vous attend.`);
@@ -87,7 +89,7 @@
     } else if (c) {
       const n = c.cadeaux ? c.cadeaux.length : 0;
       mettre('[data-fid-titre]', c.prenom ? `Bonjour ${c.prenom}` : 'Bonjour');
-      mettre('[data-fid-texte]', `Vous avez ${pluriel(c.points, 'point')}. ${n ? `${pluriel(n, 'cadeau', 'x')} à récupérer.` : p ? `Encore ${nombre(p.points - c.points)} avant un cadeau.` : ''}`);
+      mettre('[data-fid-texte]', `Vous avez ${pluriel(total(c), 'point')}. ${n ? `${pluriel(n, 'cadeau', 'x')} à récupérer.` : p ? `Encore ${nombre(p.points - c.points)} avant un cadeau.` : ''}`);
       mettre('[data-fid-bouton]', 'Voir');
     } else {
       mettre('[data-fid-titre]', programme.titre);
@@ -141,10 +143,10 @@
   }, { passive: true });
 
   /* La carte noire, la même partout. */
-  const carteNoire = ({ points, dessin, legende, qr, numero }) => `
+  const carteNoire = ({ points, somme = points, dessin, legende, qr, numero }) => `
     <div class="fid-pass">
-      <div class="fid-pass__haut">${logo()}<span class="fid-pass__solde"><strong>${nombre(points)}</strong>${points > 1 ? 'points' : 'point'}</span></div>
-      <div class="fid-pass__sillage" role="img" aria-label="${pluriel(points, 'point')} sur le chemin de vos cadeaux"${dessin ? '' : ` data-fid-sillage="${points}"`}>${dessin ? isoler(dessin) : ''}</div>
+      <div class="fid-pass__haut">${logo()}<span class="fid-pass__solde"><strong>${nombre(somme)}</strong>${somme > 1 ? 'points' : 'point'}</span></div>
+      <div class="fid-pass__sillage" role="img" aria-label="${pluriel(somme, 'point')} sur le chemin de vos cadeaux"${dessin ? '' : ` data-fid-sillage="${points}"`}>${dessin ? isoler(dessin) : ''}</div>
       <p class="fid-pass__suite">${legende}</p>
       ${qr ? `<div class="fid-pass__qr"><img src="${esc(qr)}" alt="QR code de votre carte ${esc(numero)}" width="150" height="150"><span>${esc(numero)}</span></div>` : ''}
     </div>`;
@@ -156,13 +158,14 @@
     const svg = await dessins.get(n);
     if (svg) e.innerHTML = isoler(svg); else dessins.delete(n);
   });
-  const palier = (p, i) => `<li style="--i:${i}"><i>${p.dessin}</i><div><b>${esc(p.libelle)}</b>${p.description ? `<span>${esc(p.description)}</span>` : ''}</div><em>${pluriel(p.points, 'pt')}</em></li>`;
+  const palier = (p, i, plus = 0) => `<li style="--i:${i}"><i>${p.dessin}</i><div><b>${esc(p.libelle)}</b>${p.ou ? `<span>ou ${esc(p.ou)}</span>` : ''}${p.description ? `<span>${esc(p.description)}</span>` : ''}</div><em>${pluriel(plus + p.points, 'pt')}</em></li>`;
   /* « Vos cadeaux » : paquet ouvert = débloqué, clair = le prochain, sombre = plus tard. */
-  const paquets = (points) => {
+  const paquets = (c) => {
+    const { points } = c;
     const s = programme.scene, suivant = prochain(points);
     return programme.paliers.map((p, i) => {
       const [etat, dessin, mot] = p.points <= points ? ['ouvert', s.ouvert, 'débloqué'] : p === suivant ? ['prochain', s.prochain, 'le prochain'] : ['ferme', s.ferme, 'plus tard'];
-      return palier({ ...p, dessin: isoler(`<svg viewBox="0 0 96 96" role="img" aria-label="Cadeau, ${mot}"><defs>${s.teintes}</defs>${dessin}</svg>`) }, i).replace('<li', `<li class="is-${etat}"`);
+      return palier({ ...p, dessin: isoler(`<svg viewBox="0 0 96 96" role="img" aria-label="Cadeau, ${mot}"><defs>${s.teintes}</defs>${dessin}</svg>`) }, i, base(c)).replace('<li', `<li class="is-${etat}"`);
     }).join('');
   };
   const champ = (nom, libelle, attributs) => `<label class="fid-champ"><span>${libelle}</span><input name="${nom}" ${attributs}><small data-erreur="${nom}"></small></label>`;
@@ -187,8 +190,8 @@
       </section>
       <section class="fid__ecran">
         <h2>${p.paliers.length > 1 ? `${nombre(p.paliers.length)} cadeaux à débloquer.` : 'Un cadeau à débloquer.'}</h2>
-        <ol class="fid-paliers fid-paliers--liste">${p.paliers.map(palier).join('')}</ol>
-        <p class="fid__texte">Vos points ne se dépensent pas. Après le dernier cadeau, un nouveau tour commence.</p>
+        <ol class="fid-paliers fid-paliers--liste">${p.paliers.map((x, i) => palier(x, i)).join('')}</ol>
+        <p class="fid__texte">${p.paliers.some((x) => x.ou) ? 'À chaque étape, choisissez le cadeau ou la remise. ' : ''}Vos points ne se dépensent pas. Après le dernier cadeau, un nouveau tour commence.</p>
       </section>
       <section class="fid__ecran">
         <h2>À quel nom, votre carte\u00a0?</h2>
@@ -306,7 +309,7 @@
     const snap = lienSur(carte.snapchat);
     return snap ? `<a class="fid-bt fid-bt--snap" data-fid-snap href="${snap}" target="_blank" rel="noopener">${SNAP}Nous suivre sur Snapchat</a>` : '';
   };
-  const maCarte = (qr) => carteNoire({ points: carte.points, dessin: carte.sillage, legende: legende(carte.points), qr: qr && carte.qr, numero: carte.numero });
+  const maCarte = (qr) => carteNoire({ points: carte.points, somme: total(carte), dessin: carte.sillage, legende: legende(carte.points), qr: qr && carte.qr, numero: carte.numero });
   const montrerInstallation = () => {
     const boutons = boutonsWallet();
     poser(`<section class="fid__ecran"><h2 tabindex="-1" data-fid-titre-vue>${boutons ? `Plus qu'un geste, ${esc(carte.prenom)}.` : `C'est fait, ${esc(carte.prenom)}.`}</h2><p class="fid__texte">${boutons ? 'Rangez votre carte dans votre téléphone : vos points s’y mettent à jour tout seuls.' : 'Votre carte est gardée sur cet appareil. Rouvrez-la ici quand vous voulez.'}</p>${maCarte(false)}<div class="fid-actions">${boutons}<button type="button" class="${boutons ? 'fid-lien' : 'fid-bt'}" data-fid-apres>${boutons ? 'Plus tard' : 'Continuer'}</button></div><p class="fid-alerte" data-fid-alerte role="status"></p></section>`, 'installation');
@@ -316,7 +319,7 @@
     arreterVeille();
     if (range && navigator.vibrate) navigator.vibrate([12, 60, 30]);
     const p = prochain(carte.points);
-    poser(`<section class="fid__ecran fid-merci"><div class="fid__scene"><span class="fid-ok" aria-hidden="true">${COCHE}</span></div><h2 tabindex="-1" data-fid-titre-vue>${range ? `Merci ${esc(carte.prenom)}, votre carte est dans votre Wallet.` : `Merci ${esc(carte.prenom)}, votre carte est prête.`}</h2><p class="fid__texte">${p ? `Votre prochain cadeau : à ${pluriel(p.points, 'point')}.` : 'Tous vos cadeaux vous attendent.'}</p>${blocDouble()}<div class="fid-actions"><button type="button" class="fid-bt" data-fid-fermer>Continuer mes achats</button>${boutonsReseaux()}<button type="button" class="fid-lien" data-fid-voir>Voir ma carte</button></div></section>`, 'merci');
+    poser(`<section class="fid__ecran fid-merci"><div class="fid__scene"><span class="fid-ok" aria-hidden="true">${COCHE}</span></div><h2 tabindex="-1" data-fid-titre-vue>${range ? `Merci ${esc(carte.prenom)}, votre carte est dans votre Wallet.` : `Merci ${esc(carte.prenom)}, votre carte est prête.`}</h2><p class="fid__texte">${p ? `Votre prochain cadeau : à ${pluriel(base(carte) + p.points, 'point')}.` : 'Tous vos cadeaux vous attendent.'}</p>${blocDouble()}<div class="fid-actions"><button type="button" class="fid-bt" data-fid-fermer>Continuer mes achats</button>${boutonsReseaux()}<button type="button" class="fid-lien" data-fid-voir>Voir ma carte</button></div></section>`, 'merci');
     $('[data-fid-titre-vue]').focus({ preventScroll: true });
   };
   /* Safari ne dit pas que la carte est ajoutée. L'iPhone, lui, s'inscrit auprès de l'app : on le lui demande. */
@@ -353,18 +356,18 @@
   /* ---------- Ma carte, l'offre, la carte retrouvée ---------- */
   const blocDouble = () => {
     const a = carte.autreCarte;
-    return a ? `<div class="fid-note" data-fid-double><b>Une autre carte IDZ est dans ce téléphone.</b><span>${esc(a.numero)}, ${pluriel(a.points, 'point')}. Vos points peuvent être réunis sur ${a.gardee === a.numero ? 'celle-là' : 'celle-ci'}.</span><button type="button" class="fid-bt" data-fid-reunir>N'en garder qu'une</button></div>` : '';
+    return a ? `<div class="fid-note" data-fid-double><b>Une autre carte IDZ est dans ce téléphone.</b><span>${esc(a.numero)}, ${pluriel(a.total ?? a.points, 'point')}. Vos points peuvent être réunis sur ${a.gardee === a.numero ? 'celle-là' : 'celle-ci'}.</span><button type="button" class="fid-bt" data-fid-reunir>N'en garder qu'une</button></div>` : '';
   };
   const montrerCarte = (annonce = '') => {
     const range = carte.dansWallet && carte.dansWallet.apple && !/Android/.test(navigator.userAgent);
     poser(`<section class="fid__ecran">
       ${maCarte(true)}${annonce}
       ${carte.active ? blocDouble() : '<p class="fid-note"><b>Cette carte est bloquée.</b>Écrivez-nous sur WhatsApp pour la réactiver.</p>'}
-      ${carte.active ? carte.cadeaux.map((c) => `<div class="fid-cadeau">${isoler(c.dessin)}<div><b>${esc(c.libelle)}</b>Montrez votre carte en boutique pour le récupérer.</div></div>`).join('') : ''}
+      ${carte.active ? carte.cadeaux.map((c) => `<div class="fid-cadeau">${isoler(c.dessin)}<div><b>${esc(c.libelle)}</b>${c.ou ? `Ou ${esc(c.ou)}. ` : ''}Montrez votre carte en boutique.</div></div>`).join('') : ''}
       ${carte.active ? `<div class="fid-actions">${range ? `<p class="fid-range">${COCHE}Votre carte est dans votre Wallet</p>` : boutonsWallet()}${boutonsReseaux()}</div>` : ''}
       <p class="fid-alerte" data-fid-alerte role="status"></p>
       ${carte.messages.length ? `<h3>Vos messages</h3><ul class="fid-messages">${carte.messages.slice(0, 4).map((m) => `<li><b>${esc(m.titre)}</b>${esc(m.message)}</li>`).join('')}</ul>${carte.offre ? '<button type="button" class="fid-lien" data-fid-offre>Voir la dernière offre</button>' : ''}` : ''}
-      <h3>Vos cadeaux</h3><ol class="fid-paliers fid-paliers--paquets">${paquets(carte.points)}</ol>
+      <h3>Vos cadeaux</h3><ol class="fid-paliers fid-paliers--paquets">${paquets(carte)}</ol>
       <button type="button" class="fid-lien" data-fid-accord>${carte.accordOffres ? 'Ne plus recevoir les offres' : 'Recevoir les offres et nouveautés'}</button>
     </section>`, 'carte');
   };
@@ -373,14 +376,14 @@
     ecrire(CLES.offre, o.id);
     majBarre();
     const texte = `Bonjour IDZ Fragrances, je souhaite profiter de l'offre « ${o.titre} ». Ma carte : ${carte.numero}`;
-    poser(`<section class="fid__ecran fid-offre"><div class="fid__scene"><div class="fid-offre__paquet" aria-hidden="true">${isoler(`<svg viewBox="0 -4 96 100"><defs>${s.teintes}</defs>${s.ouvert}</svg>`)}</div></div><h2 tabindex="-1" data-fid-titre-vue>${esc(o.titre)}</h2><p class="fid__texte">${esc(o.message)}</p><div class="fid-actions">${config.whatsapp ? `<a class="fid-bt fid-bt--vert" href="https://wa.me/${esc(config.whatsapp)}?text=${encodeURIComponent(texte)}" target="_blank" rel="noopener">J'en profite sur WhatsApp</a>` : ''}<button type="button" class="fid-lien" data-fid-voir>Voir ma carte et mes points</button></div></section>`, 'offre');
+    poser(`<section class="fid__ecran fid-offre"><div class="fid__scene"><div class="fid-offre__paquet" aria-hidden="true">${isoler(`<svg viewBox="0 -4 96 100"><defs>${s.teintes}</defs>${s.ouvert}</svg>`)}</div></div><h2 tabindex="-1" data-fid-titre-vue>${esc(o.titre)}</h2><p class="fid__texte">${esc(o.message)}</p><div class="fid-actions">${config.whatsapp ? `<a class="fid-bt" href="https://wa.me/${esc(config.whatsapp)}?text=${encodeURIComponent(texte)}" target="_blank" rel="noopener">J'en profite sur WhatsApp</a>` : ''}<button type="button" class="fid-lien" data-fid-voir>Voir ma carte et mes points</button></div></section>`, 'offre');
     $('[data-fid-titre-vue]').focus({ preventScroll: true });
   };
   const montrerRetrouver = () => {
     poser(`<section class="fid__ecran"><h2>Retrouvez votre carte.</h2><p class="fid__texte">Ouvrez-la dans votre Wallet ou depuis son lien, puis recopiez le numéro écrit sous le QR code.</p><form class="fid-form" data-fid-retrouver novalidate>${champ('numero', 'Numéro de carte', 'placeholder="IDZ-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" enterkeyhint="done"')}<button type="submit" class="fid-bt">Retrouver mes points</button></form><button type="button" class="fid-lien" data-fid-creer>Je n'ai pas encore de carte</button></section>`, 'retrouver');
   };
   const montrerInvite = () => {
-    poser(`<section class="fid__ecran">${carteNoire({ points: invite.points, legende: legende(invite.points) })}<h2>Heureux de vous revoir.</h2><p class="fid__texte">La carte ${esc(invite.numero)} est reliée à votre panier : vos prochains achats lui donnent des points.</p><div class="fid-actions"><button type="button" class="fid-bt" data-fid-fermer>Continuer mes achats</button><button type="button" class="fid-lien" data-fid-oublier>Ce n'est pas ma carte</button></div></section>`, 'invite');
+    poser(`<section class="fid__ecran">${carteNoire({ points: invite.points, somme: total(invite), legende: legende(invite.points) })}<h2>Heureux de vous revoir.</h2><p class="fid__texte">La carte ${esc(invite.numero)} est reliée à votre panier : vos prochains achats lui donnent des points.</p><div class="fid-actions"><button type="button" class="fid-bt" data-fid-fermer>Continuer mes achats</button><button type="button" class="fid-lien" data-fid-oublier>Ce n'est pas ma carte</button></div></section>`, 'invite');
     poserDessins();
   };
   const retrouver = async (form) => {
@@ -394,7 +397,7 @@
     c.setAttribute('aria-invalid', 'true');
     c.focus();
   };
-  const adopter = (r) => { invite = carte && carte.numero === r.numero ? null : { numero: r.numero, points: r.points }; ecrire(CLES.numero, invite && invite.numero); majTout(); };
+  const adopter = (r) => { invite = carte && carte.numero === r.numero ? null : { numero: r.numero, points: r.points, total: r.total }; ecrire(CLES.numero, invite && invite.numero); majTout(); };
   const oublier = () => { invite = null; ecrire(CLES.numero, null); majTout(); };
   const reunir = async (bouton) => {
     bouton.disabled = true;
@@ -403,7 +406,7 @@
     jeton = r.jeton; carte = r.carte;
     ecrire(CLES.carte, jeton);
     majTout();
-    montrerCarte(`<p class="fid-note" role="status"><b>C'est réuni : ${pluriel(carte.points, 'point')}.</b>Vous pouvez supprimer la carte ${esc(r.retiree)} de votre Wallet.</p>`);
+    montrerCarte(`<p class="fid-note" role="status"><b>C'est réuni : ${pluriel(total(carte), 'point')}.</b>Vous pouvez supprimer la carte ${esc(r.retiree)} de votre Wallet.</p>`);
   };
   const changerAccord = async (bouton) => {
     const accord = !carte.accordOffres, alerte = $('[data-fid-alerte]');
@@ -510,7 +513,7 @@
       const total = Number(bloc.dataset.total) || 0, cible = $('[data-fid-panier]', bloc), etat = [total, c && c.numero, c && c.points].join('|');
       if (cible.dataset.etat === etat && cible.firstChild) return;
       cible.dataset.etat = etat;
-      const ligne = c ? `<ul class="fid-code__liste" role="list"><li><span><b>${esc(c.numero)}</b> ${pluriel(c.points, 'point')}</span>${c === invite ? `<button type="button" data-fid-changer aria-label="Retirer la carte">${CROIX}</button>` : ''}</li></ul>` : '';
+      const ligne = c ? `<ul class="fid-code__liste" role="list"><li><span><b>${esc(c.numero)}</b> ${pluriel(total(c), 'point')}</span>${c === invite ? `<button type="button" data-fid-changer aria-label="Retirer la carte">${CROIX}</button>` : ''}</li></ul>` : '';
       // Sans relevé des commandes, aucun point n'est promis.
       cible.innerHTML = ligne + (programme.panier && total > 0 && (c || programme.ouvert) ? blocPoints(total) : '');
     });

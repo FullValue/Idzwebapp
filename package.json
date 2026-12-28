@@ -18,6 +18,8 @@
     "base:en-ligne": "node outils/base-en-ligne.mjs",
     "en-ligne": "node outils/en-ligne.mjs",
     "pin:en-ligne": "tsx --env-file=.env.en-ligne outils/pin.ts",
+    "cadeaux": "tsx --env-file=.env.local outils/cadeaux.ts",
+    "cadeaux:en-ligne": "tsx --env-file=.env.en-ligne outils/cadeaux.ts",
     "verifier": "node outils/verifier.mjs"
   },
   "dependencies": {

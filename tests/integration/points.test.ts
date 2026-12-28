@@ -1,3 +1,4 @@
+import { remiseAuChoix } from "@/lib/fidelite/parcours";
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { ajusterPoints, crediterMontant, inscrire, lireCarteScannee, lireProgramme, remettreRecompense } from "@/lib/fidelite/cartes";
@@ -104,5 +105,26 @@ describe("cadeaux et tours", () => {
     expect(e.points).toBe(50);
     expect(e.a.carte.mouvements[0].libelle).toBe("Points offerts");
     for (const x of [0, 1.5, 10_001, -10_001, Number.NaN]) await expect(ajusterPoints(c.id, x, "", vendeur)).rejects.toThrow("invalide");
+  });
+});
+
+describe("cadeau ou remise au choix", () => {
+  it("la remise choisie est notée, ne sert qu'une fois, et n'existe pas sans réglage", async () => {
+    await lireProgramme();
+    const p = await prisma.palier.findFirstOrThrow({ where: { points: 100, actif: true } });
+    await prisma.palier.update({ where: { id: p.id }, data: { remise: 5, remiseDes: 100 } });
+    try {
+      const c = await nouvelle();
+      await ajusterPoints(c.id, 260, "", vendeur);
+      const [un, deux] = (await lireCarteScannee(c.numero)).recompenses;
+      expect(un).toMatchObject({ remise: 5, remiseDes: 100 });
+      expect(remiseAuChoix(un)).toBe("-5\u00a0% dès 100\u00a0€ d'achat");
+      // Le réglage change ensuite : le cadeau déjà gagné garde sa remise.
+      await prisma.palier.update({ where: { id: p.id }, data: { remise: 50 } });
+      await remettreRecompense(un.id, vendeur, "REMISE");
+      expect(await prisma.recompense.findUniqueOrThrow({ where: { id: un.id } })).toMatchObject({ statut: "REMISE", choix: "REMISE", remise: 5 });
+      await expect(remettreRecompense(un.id, vendeur)).rejects.toThrow("déjà");
+      await expect(remettreRecompense(deux.id, vendeur, "REMISE")).rejects.toThrow("pas de remise");
+    } finally { await prisma.palier.update({ where: { id: p.id }, data: { remise: null, remiseDes: null } }); }
   });
 });

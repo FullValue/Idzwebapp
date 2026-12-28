@@ -45,6 +45,8 @@ http.createServer(async (req, res) => {
     if (type) res.setHeader("content-type", type);
     if (/text\/html/.test(type)) {
       let html = await panierAvecCarte(await r.text(), cookie, app);
+      // La version déjà en ligne laisse la place à celle de theme/apres.
+      html = html.replace(/<link[^>]*idz-fidelite\.css[^>]*>[\s\S]*?idz-fidelite\.js[^>]*><\/script>/, "");
       if (html.includes("</body>")) {
         res.setHeader("content-security-policy", `connect-src 'self' ${app} https://cdn.shopify.com ${SITE}/cdn/`);
         html = html.replace(/(href|action)="https:\/\/idzfragrances\.fr(\/[^"]*)?"/g, (_, a, p) => `${a}="${p ?? "/"}"`).replace("</body>", () => "@@FIN@@").replace("@@FIN@@", await rendre("idz-fidelite", contexte(app)).then((x) => () => `${x}</body>`));

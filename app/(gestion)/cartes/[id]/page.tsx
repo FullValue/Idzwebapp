@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { bloquerCarteAction, remettreCadeauAction, supprimerCarteAction } from "@/app/actions/fidelite";
 import { BoutonAction, Copier } from "@/components/base";
-import { AjouterPoints, EnvoyerMessage, ModifierCarte } from "@/components/cartes";
+import { AjouterPoints, EnvoyerMessage, ModifierCarte, Remettre } from "@/components/cartes";
 import { Icone } from "@/components/icones";
 import { exigerDirection } from "@/lib/auth/session";
 import { lienCarte } from "@/lib/fidelite/config";
@@ -48,7 +48,7 @@ export default async function PageCarte({ params }: { params: Promise<{ id: stri
           </ul>
         </section>
       </div>
-      {aRemettre.length > 0 && <section className="bloc"><h2>Cadeaux à remettre</h2><ul className="liste">{aRemettre.map((r) => <li key={r.id}><div className="corps"><b>{r.libelle}</b><span>Débloqué le {dateCourte(r.debloqueeLe)}</span></div><BoutonAction disabled={!active} action={remettreCadeauAction.bind(null, r.id)} confirmer={{ titre: "Remettre ce cadeau ?", texte: `${r.libelle}, pour ${c.prenom}. Un cadeau ne se remet qu'une fois.`, bouton: "Oui, il est remis" }}>Remettre</BoutonAction></li>)}</ul></section>}
+      {aRemettre.length > 0 && <section className="bloc"><h2>Cadeaux à remettre</h2><ul className="liste">{aRemettre.map((r) => <Remettre key={r.id} r={r} prenom={c.prenom} disabled={!active} remettre={remettreCadeauAction.bind(null, r.id)} detail={`Débloqué le ${dateCourte(r.debloqueeLe)}`} />)}</ul></section>}
       <div className="deux">
         <section className="bloc"><h2>Points</h2>{c.mouvements.length ? <ul className="liste">{c.mouvements.map((m) => <li key={m.id}><div className="corps"><b>{m.libelle}</b><span>{dateHeure(m.createdAt)}{m.auteurNom && `, ${m.auteurNom}`}</span></div><b className="nb">{m.points > 0 ? "+" : ""}{nombre(m.points)}</b></li>)}</ul> : <p className="gris">Aucun point pour l&apos;instant.</p>}</section>
         <section className="bloc"><h2>Messages</h2>{c.envois.length ? <ul className="liste">{c.envois.map((e) => <li key={e.id}><div className="corps"><b>{e.titre}</b><span>{e.message}</span><span>{e.statut === "ENVOYE" && e.envoyeLe ? `${dateHeure(e.envoyeLe)} : ${(e.canaux ?? "").split(",").map((x) => CANAUX[x] ?? x).join(", ")}` : `${STATUTS_ENVOI[e.statut]}${e.statut === "PREVU" ? ` le ${dateHeure(e.prevuLe)}` : ""}`}</span>{e.erreur && <span className="erreur">{e.erreur}</span>}</div></li>)}</ul> : <p className="gris">Aucun message.</p>}</section>
@@ -57,7 +57,7 @@ export default async function PageCarte({ params }: { params: Promise<{ id: stri
         {/* eslint-disable-next-line @next/next/no-img-element -- QR code en data URI */}
         <section className="bloc"><h2>Carte du client</h2><div className="qr"><img src={qr} alt={`QR code de la carte ${c.numero}`} /><span className="mono">{c.numero}</span></div><div className="actions" style={{ justifyContent: "center" }}><a className="bt clair" href={lienCarte(c.jeton)} target="_blank" rel="noopener">Ouvrir la carte</a><Copier texte={lienCarte(c.jeton)}>Copier son lien</Copier></div><p className="petit gris">Ce lien ouvre la carte sans mot de passe : ne l&apos;envoie qu&apos;au client.</p></section>
         <section className="bloc"><h2>Gérer</h2>
-          {remis.length > 0 && <p className="petit gris">Déjà remis : {remis.map((r) => `${dansPhrase(r.libelle)} (${r.remiseLe ? dateCourte(r.remiseLe) : ""})`).join(", ")}</p>}
+          {remis.length > 0 && <p className="petit gris">Déjà remis : {remis.map((r) => `${r.choix === "REMISE" ? `remise de ${r.remise} %` : dansPhrase(r.libelle)} (${r.remiseLe ? dateCourte(r.remiseLe) : ""})`).join(", ")}</p>}
           <div className="actions">
             <BoutonAction className="bt clair" action={bloquerCarteAction.bind(null, c.id, active)} confirmer={active ? { titre: "Bloquer cette carte ?", texte: "Elle ne gagnera plus de points et ne se scannera plus. Tu pourras la réactiver.", bouton: "Bloquer" } : undefined}>{active ? "Bloquer la carte" : "Réactiver la carte"}</BoutonAction>
             <BoutonAction className="bt danger" vers="/" action={supprimerCarteAction.bind(null, c.id)} confirmer={{ titre: "Supprimer cette carte ?", texte: `La carte de ${c.prenom} ${c.nom}, ses points, ses cadeaux et ses messages disparaissent pour toujours.`, bouton: "Supprimer pour toujours" }}><Icone nom="corbeille" />Supprimer</BoutonAction>

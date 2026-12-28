@@ -7,6 +7,7 @@ import { apercuCarte, type ApercuCarte } from "./apercu";
 import { configApple, lienCarte, lienSite, urlPublique } from "./config";
 import { affichePng, bandePng } from "./dessins";
 import { IMAGES_WALLET } from "./images-wallet";
+import { remiseAuChoix } from "./parcours";
 
 const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Lien cliquable au dos. `value` : adresse simple, pour les versions sans `attributedValue`. */
@@ -18,6 +19,7 @@ function ligneInfos(a: ApercuCarte) {
   return [{ key: "nom", label: "CLIENT", value: `${a.carte.prenom} ${a.carte.nom}`.trim() }, ...(suite ? [{ ...suite, textAlignment: "PKTextAlignmentRight" }] : [])];
 }
 
+const ou = (p: Parameters<typeof remiseAuChoix>[0]) => { const r = remiseAuChoix(p); return r ? `, ou ${r}` : ""; };
 /** Contenu de la carte, séparé de la signature pour être vérifiable sans certificat. */
 export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: string }) {
   const [dernier, ...suite] = a.carte.envois;
@@ -25,15 +27,15 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
   const reste = a.prochain && `${a.prochain.palier.libelle}, encore ${pluriel(a.prochain.manquants, "point")}`;
   const https = urlPublique().startsWith("https://");
   // En haut à droite. Le total ne repart jamais à zéro : chaque ajout se voit, même au début d'un tour.
-  const points = [{ key: "points", label: a.total > 1 ? "POINTS" : "POINT", value: a.total, changeMessage: "Vous avez maintenant %@ points" }];
+  const points = [{ key: "points", label: "POINTS", value: a.total, changeMessage: "Vous avez maintenant %@ points" }];
   const dos = [
     // Ce champ change : l'iPhone affiche son texte sur l'écran verrouillé.
     { key: "message", label: "Dernier message", value: dernier ? `${dernier.titre} : ${dernier.message}` : `Bienvenue chez ${MARQUE.nom}.`, changeMessage: "%@" },
     ...(a.offre ? [champLien("profiter", "En profiter", "Voir l'offre et en profiter", lienSite(a.carte.jeton, "offre"))] : []),
     ...(anciens.length ? [{ key: "anciens", label: "Messages précédents", value: anciens.map((e) => `• ${e.titre} : ${e.message}`).join("\n\n") }] : []),
     ...(reste ? [{ key: "prochainDos", label: "Prochain cadeau", value: reste }] : []),
-    { key: "cadeaux", label: "Cadeaux à récupérer", value: a.disponibles.map((r) => `• ${r.libelle}`).join("\n") || "Aucun pour le moment" },
-    { key: "paliers", label: "Vos cadeaux", value: a.paliers.map((p) => `${a.base + p.points} points : ${p.libelle}`).join("\n") },
+    { key: "cadeaux", label: "Cadeaux à récupérer", value: a.disponibles.map((r) => `• ${r.libelle}${ou(r)}`).join("\n") || "Aucun pour le moment" },
+    { key: "paliers", label: "Vos cadeaux", value: a.paliers.map((p) => `${a.base + p.points} points : ${p.libelle}${ou(p)}`).join("\n") },
     champLien("site", "Mes points sur le site", "Ouvrir le site IDZ", lienSite(a.carte.jeton)),
     champLien("lien", "Ma carte en ligne", "Ouvrir ma carte", lienCarte(a.carte.jeton)),
     ...(a.programme.lienSnapchat ? [champLien("snapchat", "Snapchat", "Suivre IDZ Fragrances", a.programme.lienSnapchat)] : []),

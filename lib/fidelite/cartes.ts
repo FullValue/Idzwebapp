@@ -99,7 +99,7 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
     for (const { palier: p, tour } of r.acquis) {
       const e = connues.find((x) => x.palierId === p.id && x.tour === tour);
       if (e && e.statut !== "RETIREE") continue;
-      const cadeau = { libelle: p.libelle, icone: p.icone, points: p.points };
+      const { remise = null, remiseDes = null } = paliers.find((x) => x.id === p.id) ?? {}, cadeau = { libelle: p.libelle, icone: p.icone, points: p.points, remise, remiseDes };
       const rec = e
         ? await tx.recompense.update({ where: { id: e.id }, data: { ...cadeau, statut: "DISPONIBLE", debloqueeLe: new Date() } })
         : await tx.recompense.create({ data: { ...cadeau, carteId, palierId: p.id, tour } });
@@ -139,7 +139,7 @@ export async function lireCarteScannee(brut: string) {
     id: c.id, numero: c.numero, prenom: c.prenom, nom: c.nom, points: solde(c), total: c.pointsTotal, tour: c.tour,
     pointsParEuro: p.pointsParEuro, mode: p.venteBoutique === "POS" ? ("POS" as const) : ("MONTANT" as const),
     paliers: trier(p.paliers).map((x) => ({ id: x.id, points: x.points, libelle: x.libelle, icone: x.icone })),
-    recompenses: c.recompenses.map((r) => ({ id: r.id, libelle: r.libelle, icone: r.icone })),
+    recompenses: c.recompenses.map((r) => ({ id: r.id, libelle: r.libelle, icone: r.icone, remise: r.remise, remiseDes: r.remiseDes })),
     ventes: ventes.map((v) => ({ id: v.id, nom: v.nom, source: v.source, montantCents: Math.max(0, Math.min(v.articlesCents, v.encaisseCents)), le: v.creeLe.toISOString() })),
   };
 }
@@ -164,18 +164,20 @@ export async function crediterMontant(carteId: string, montantCents: number | nu
   });
 }
 
-/** Un cadeau se remet une seule fois, même si deux personnes cliquent en même temps. */
-export async function remettreRecompense(id: string, auteur: NonNullable<Auteur>) {
+/** Un cadeau se remet une seule fois, même si deux personnes cliquent en même temps. `choix` : le cadeau lui-même, ou la remise proposée à la place. */
+export async function remettreRecompense(id: string, auteur: NonNullable<Auteur>, choix: "CADEAU" | "REMISE" = "CADEAU") {
   return prisma.$transaction(async (tx) => {
     const r = await tx.recompense.findUnique({ where: { id } });
     if (!r) throw new ErreurMetier("Cadeau introuvable.");
+    if (choix === "REMISE" && !r.remise) throw new ErreurMetier("Ce cadeau n'a pas de remise au choix.");
+    const donne = choix === "REMISE" ? `remise de ${r.remise} %` : dansPhrase(r.libelle);
     const c = await carteActive(tx, r.carteId);
-    const pris = await tx.recompense.updateMany({ where: { id, statut: "DISPONIBLE" }, data: { statut: "REMISE", remiseLe: new Date(), remisePar: auteur.nom } });
+    const pris = await tx.recompense.updateMany({ where: { id, statut: "DISPONIBLE" }, data: { statut: "REMISE", choix, remiseLe: new Date(), remisePar: auteur.nom } });
     if (!pris.count) throw new ErreurMetier("Ce cadeau a déjà été remis ou retiré.");
     if (!(await tx.recompense.count({ where: { carteId: r.carteId, statut: "DISPONIBLE" } }))) await annulerPrevus(tx, r.carteId, ["PALIER_ATTEINT"]);
-    await programmer(tx, c, "RECOMPENSE_REMISE", `remise:${r.id}`, { cadeau: dansPhrase(r.libelle) });
-    await journaliser({ auteur, action: "cadeau.remise", carteId: r.carteId, resume: `Cadeau remis : ${r.libelle} (${c.numero})` }, tx);
-    return { carteId: r.carteId, libelle: r.libelle };
+    await programmer(tx, c, "RECOMPENSE_REMISE", `remise:${r.id}`, { cadeau: donne });
+    await journaliser({ auteur, action: "cadeau.remise", carteId: r.carteId, resume: `Cadeau remis : ${donne} (${c.numero})` }, tx);
+    return { carteId: r.carteId, libelle: r.libelle, remise: r.remise };
   });
 }
 

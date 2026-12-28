@@ -20,12 +20,14 @@ export const FormulaireReglages = ({ p }: { p: Reglages }) => (
     </>}
   </Formulaire>
 );
-export const EditerPalier = ({ p }: { p?: { id: string; points: number; libelle: string; description: string | null; icone: string } }) => (
+type Palier = { id: string; points: number; libelle: string; description: string | null; icone: string; remise: number | null; remiseDes: number | null };
+export const EditerPalier = ({ p }: { p?: Palier }) => (
   <FenetreFormulaire titre={p ? "Modifier le cadeau" : "Nouveau cadeau"} action={(fd) => palierAction(p?.id ?? null, fd)} bouton={(o) => p ? <button className="bt nu rond" onClick={o} aria-label={`Modifier : ${p.libelle}`}><Icone nom="crayon" /></button> : <button className="bt clair" onClick={o}><Icone nom="plus" />Ajouter un cadeau</button>}>
     <Champ nom="libelle" libelle="Cadeau" maxLength={60} defaultValue={p?.libelle} />
     <div className="paire"><Champ nom="points" libelle="Points à atteindre" inputMode="numeric" defaultValue={p?.points} /><Choix nom="icone" libelle="Image" defaultValue={p?.icone ?? "CADEAU"} options={ICONES_PALIER} /></div>
+    <div className="paire"><Champ nom="remise" libelle="Ou une remise de (%)" inputMode="numeric" defaultValue={p?.remise ?? ""} aide="Vide : pas de remise au choix." /><Champ nom="remiseDes" libelle="Dès (€ d'achat)" inputMode="numeric" defaultValue={p?.remiseDes ?? ""} /></div>
     <Zone nom="description" libelle="Précision pour le client" maxLength={140} defaultValue={p?.description ?? ""} />
-    {p && <p className="petit gris">Les cadeaux déjà gagnés gardent leur ancien nom.</p>}
+    {p && <p className="petit gris">Les cadeaux déjà gagnés gardent leur ancien nom et leur ancienne remise.</p>}
   </FenetreFormulaire>
 );
 export const RelierShopify = ({ domaine, clientId }: { domaine: string; clientId?: string }) => (

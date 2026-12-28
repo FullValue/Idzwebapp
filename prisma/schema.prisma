@@ -90,6 +90,9 @@ model Palier {
   libelle     String
   description String?
   icone       String  @default("CADEAU")
+  // Au choix du client, à la place du cadeau : remise en %, à partir d'un montant d'achat en euros.
+  remise      Int?
+  remiseDes   Int?
   actif       Boolean @default(true)
 
   @@index([actif, points])
@@ -160,6 +163,9 @@ model Recompense {
   libelle     String
   icone       String    @default("CADEAU")
   points      Int
+  remise      Int?
+  remiseDes   Int?
+  choix       String? // CADEAU | REMISE, au moment de la remise
   statut      String    @default("DISPONIBLE") // DISPONIBLE | REMISE | RETIREE
   debloqueeLe DateTime  @default(now())
   remiseLe    DateTime?
