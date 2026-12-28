@@ -184,9 +184,9 @@
         <button type="button" class="fid-lien" data-fid-deja>J'ai déjà une carte</button>
       </section>
       <section class="fid__ecran">
-        <div class="fid__scene fid__scene--large">${scene(p)}</div>
+        <div class="fid__scene fid__scene--large">${scene()}</div>
         <h2>1\u00a0€ dépensé, ${pluriel(p.pointsParEuro, 'point')} pour vous.</h2>
-        <p class="fid__texte">Vos achats vous rapprochent de vos cadeaux.${p.bonusBienvenue ? ` Vous commencez avec ${pluriel(p.bonusBienvenue, 'point')}.` : ''}</p>
+        <p class="fid__texte">Vos points ouvrent les coffres, un cadeau dans chacun. Touchez-en un pour voir.${p.bonusBienvenue ? ` Vous commencez avec ${pluriel(p.bonusBienvenue, 'point')}.` : ''}</p>
       </section>
       <section class="fid__ecran">
         <h2>${p.paliers.length > 1 ? `${nombre(p.paliers.length)} cadeaux à débloquer.` : 'Un cadeau à débloquer.'}</h2>
@@ -208,60 +208,47 @@
       </section>`, 'presentation');
   };
 
-  /* ---------- Les cadeaux : trois paquets s'ouvrent l'un après l'autre, puis se rassemblent ---------- */
-  const PAQUETS = [
-    { l: 104, h: 78, papier: 'url(#noir)', couvercle: 'url(#noirc)', ruban: 'url(#orv)', soie: '#f4d9b4', objet: 92, filet: '#b98a5e' },
-    { l: 92, h: 92, papier: 'url(#orb)', couvercle: 'url(#orb)', ruban: '#0d0b09', soie: '#1f1914', objet: 88 },
-    { l: 116, h: 72, papier: 'url(#noir)', couvercle: 'url(#noirc)', ruban: 'url(#orv)', soie: '#f4d9b4', objet: 98, filet: '#b98a5e' },
-  ];
-  const TABLE = 252, OUVERTURE = 2300, FINAL = 3000;
-  /* Chaque paquet est dessiné autour de son pied : x = 0 au centre, y = 0 sur la table. */
-  const dessinPaquet = (b, objet, i, noeud) => {
-    const g = -b.l / 2, haut = -b.h, bord = b.filet ? `stroke="${b.filet}" stroke-width="1"` : '', dents = [0.02, 0.18, 0.34, 0.5, 0.66, 0.82, 0.98].map((x, k) => `L${(g + 4 + (b.l - 8) * x).toFixed(1)} ${haut - (k % 2 ? 15 : 5)}`).join('');
-    return `<g data-paquet><clipPath id="fente${i}"><rect x="${g - 40}" y="-320" width="${b.l + 80}" height="${320 + haut + 6}"/></clipPath>
-      <g data-soie><path d="M${g + 4} ${haut + 8}${dents}V${haut + 8}Z" fill="${b.soie}" opacity=".92"/></g>
-      <g clip-path="url(#fente${i})"><g data-objet>${objet.replace('<svg ', `<svg x="${-b.objet / 2}" y="${-b.objet}" width="${b.objet}" height="${b.objet}" `)}</g></g>
-      <path d="M${g} ${haut}H${-g}V-4q0 4-4 4H${g + 4}q-4 0-4-4Z" fill="${b.papier}" ${bord}/><path d="M${g} ${haut}h${b.l}v5H${g}Z" fill="#000" opacity=".18"/><rect data-bande x="-6.500" y="${haut}" width="13" height="${b.h}" fill="${b.ruban}"/>
-      <g data-couvercle><rect x="${g - 5}" y="${haut - 17}" width="${b.l + 10}" height="19" rx="2.500" fill="${b.couvercle}" ${bord}/><rect x="-6.500" y="${haut - 17}" width="13" height="19" fill="${b.ruban}"/>
-        <g data-noeud transform="translate(0 ${haut - 17})"><g transform="translate(0 -3) scale(.16)">${noeud}</g></g></g></g>`;
-  };
-  const scene = (p) => isoler(`<div class="fid-fete" role="img" aria-label="Des paquets cadeaux s'ouvrent et dévoilent des parfums"><svg viewBox="0 0 300 300" aria-hidden="true"><defs>${p.scene.teintes}</defs>${PAQUETS.map((b, i) => dessinPaquet(b, p.scene.objets[i], i, p.scene.noeud)).join('')}</svg></div>`);
-  let trame = 0;
-  const arreter = () => { cancelAnimationFrame(trame); trame = 0; };
-  const rouler = () => {
-    const bloc = $('.fid-fete');
-    if (!bloc || trame) return;
-    const paquets = [...bloc.querySelectorAll('[data-paquet]')].map((e, i) => ({ ...PAQUETS[i], e, ...Object.fromEntries(['objet', 'couvercle', 'noeud', 'soie'].map((n) => [`${n}E`, e.querySelector(`[data-${n}]`)])) }));
-    const entre = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), sort = (q) => 1 - (1 - q) ** 3, doux = (q) => (q < 0.5 ? 4 * q ** 3 : 1 - (2 - 2 * q) ** 3 / 2), ressort = (q) => (q >= 1 ? 1 : 1 - Math.exp(-6.500 * q) * Math.cos(9 * q));
-    const DUREE = OUVERTURE * 3 + FINAL;
-    const dessiner = (t0) => {
-      const t = t0 % DUREE, tf = t - OUVERTURE * 3, groupe = doux(entre(tf, 0, 800)), voile = 1 - entre(tf, FINAL - 420, FINAL - 40);
-      paquets.forEach((b, i) => {
-        const d = t - i * OUVERTURE, entree = i ? 1 : ressort(entre(d, 0, 900)), visible = i ? 1 : entre(d, 0, 180);
-        // La caméra glisse d'un paquet au suivant ; à la fin, elle recule et les montre tous.
-        const camera = [1, 2].reduce((n, k) => n + doux(entre(t, k * OUVERTURE - 380, k * OUVERTURE + 260)), 0);
-        const x = 150 + (i - camera) * 250 * (1 - groupe) + (i - 1) * 93 * groupe, taille = 1.500 + (0.780 - 1.500) * groupe;
-        const elan = Math.sin(entre(d, 620, 860) * Math.PI), secousse = Math.sin(entre(d, 860, 1160) * Math.PI);
-        b.e.setAttribute('opacity', (visible * voile).toFixed(2));
-        b.e.setAttribute('transform', `translate(${x.toFixed(1)} ${(TABLE + (1 - entree) * -70 - 18 * groupe).toFixed(1)}) scale(${(taille * (1 + elan * 0.045 - secousse * 0.02)).toFixed(3)} ${(taille * (1 - elan * 0.075 + secousse * 0.035)).toFixed(3)})`);
-        // Le nœud se défait, le couvercle bascule et se pose contre le paquet, le cadeau monte.
-        const defait = doux(entre(d, 420, 760)), leve = sort(entre(d, 840, 1120)), pose = doux(entre(d, 1080, 1560)), monte = ressort(entre(d, 980, 2100));
-        b.noeudE.setAttribute('transform', `translate(0 ${-b.h - 17}) scale(${(1 + defait * 0.35).toFixed(2)} ${(1 - defait).toFixed(2)})`);
-        b.noeudE.setAttribute('opacity', defait >= 1 ? 0 : 1);
-        const lx = pose * (b.l / 2 + 15), ly = -leve * 46 * (1 - pose) + pose * (b.h - 26), la = leve * 9 * (1 - pose) + pose * 74;
-        b.couvercleE.setAttribute('transform', `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${la.toFixed(1)} 0 ${-b.h - 8})`);
-        b.couvercleE.setAttribute('opacity', (1 - groupe).toFixed(2));
-        b.soieE.setAttribute('transform', `translate(0 ${((1 - sort(entre(d, 900, 1250))) * 24).toFixed(1)})`);
-        b.soieE.setAttribute('opacity', d > 860 ? 1 : 0);
-        const sortie = d > 940 ? monte : 0;
-        b.objetE.setAttribute('transform', `translate(0 ${(-b.h + b.objet - sortie * (b.objet * 0.9) + Math.sin(t / 620 + i) * 1.500 * sortie).toFixed(1)}) rotate(${((1 - Math.min(1, sortie)) * -7).toFixed(1)})`);
-        b.objetE.setAttribute('opacity', d > 940 ? 1 : 0);
-      });
-    };
-    if (reduit.matches) return dessiner(OUVERTURE * 3 + 1400);
-    let debut = 0;
-    const suivre = (t) => { debut ||= t; dessiner(t - debut); trame = requestAnimationFrame(suivre); };
-    trame = requestAnimationFrame(suivre);
+  /* ---------- Les coffres : la lumière hésite, en choisit un, il s'ouvre et le cadeau en sort. Toucher un coffre l'ouvre. ---------- */
+  const PLACES = [-1, 0, 1], LATTES = 9;
+  /* Un vrai volume : la caisse, puis le couvercle bombé fait de lattes posées en demi-cercle. */
+  const coffre = (i) => `<div class="fid-coffre" data-coffre="${i}" style="--i:${PLACES[i]}"><b class="fid-coffre__ombre"></b><b class="f dos"></b><b class="f cote"></b><b class="f cote droite"></b><b class="fid-coffre__fond"></b><b class="fid-coffre__rayon"></b><b class="f face"></b>
+    <div class="fid-coffre__couvercle"><b class="dessous"></b><b class="f joue"></b><b class="f joue droite"></b>${Array.from({ length: LATTES }, (_, k) => `<b class="f latte" style="--k:${k};--l:${Math.round(12 + 62 * Math.sin(((k + 0.5) / LATTES) * Math.PI) ** 2)}%"></b>`).join('')}<div class="fid-coffre__serrure"><b></b><b></b><b class="cadran"><i></i></b></div></div></div>`;
+  const scene = () => `<div class="fid-coffres" data-coffres aria-hidden="true"><div class="fid-coffres__scene">${PLACES.map((_, i) => coffre(i)).join('')}<div class="fid-gagne" data-gagne></div><div class="fid-eclats">${Array.from({ length: 16 }, (_, k) => `<i style="--a:${(k * 137.5) % 360}deg;--d:${70 + ((k * 53) % 90)}px;--t:${(k % 5) * 40}ms"></i>`).join('')}</div></div></div>`;
+  let jeu = 0, tour = 0;
+  const arreter = () => { jeu++; };
+  const rouler = async () => {
+    const bloc = $('[data-coffres]');
+    if (!bloc) return;
+    const moi = ++jeu, coffres = [...bloc.querySelectorAll('[data-coffre]')], gagne = $('[data-gagne]', bloc);
+    let voulu = null, reveiller = () => {};
+    // Rend faux quand l'écran a changé. Un doigt sur un coffre abrège l'attente.
+    const attendre = (ms, abregeable) => new Promise((r) => { const t = setTimeout(() => r(moi === jeu), ms); if (abregeable) reveiller = () => { clearTimeout(t); r(moi === jeu); }; });
+    const montrer = (cadeau) => { gagne.innerHTML = `<i>${isoler(cadeau.dessin)}</i><div><b>${esc(cadeau.libelle)}</b><span>à ${pluriel(cadeau.points, 'point')}</span></div>`; };
+    const poserEtat = (etat, choisi) => { bloc.dataset.etat = etat; let cote = -1; coffres.forEach((c, i) => { if (choisi !== null && i !== choisi) { c.style.setProperty('--o', cote); cote = 1; } c.classList.toggle('is-pris', i === choisi); c.classList.toggle('is-loin', choisi !== null && i !== choisi); c.classList.remove('is-vise'); }); };
+    bloc.onclick = (e) => { const c = e.target.closest('[data-coffre]'); if (!c || (c.classList.contains('is-pris') && bloc.dataset.etat !== 'repos')) return; voulu = Number(c.dataset.coffre); if (navigator.vibrate) navigator.vibrate(12); reveiller(); };
+    if (reduit.matches) { montrer(programme.paliers[0]); return poserEtat('ouvert', 1); }
+    poserEtat('repos', null);
+    if (!(await attendre(500, true))) return;
+    for (;;) {
+      const cadeau = programme.paliers[tour % programme.paliers.length];
+      let choisi = voulu;
+      if (choisi === null) {
+        const but = [1, 2, 0][tour % 3];
+        for (let n = 0; n < 6 + but && voulu === null; n++) {
+          coffres.forEach((c, i) => c.classList.toggle('is-vise', i === n % 3));
+          choisi = n % 3;
+          if (!(await attendre(150 + n * 26, true))) return;
+        }
+        if (voulu !== null) choisi = voulu;
+      }
+      voulu = null; tour++;
+      montrer(cadeau);
+      poserEtat('pris', choisi); if (!(await attendre(720))) return;
+      bloc.dataset.etat = 'serrure'; if (!(await attendre(640))) return;
+      bloc.dataset.etat = 'ouvert'; if (!(await attendre(3300, true))) return;
+      bloc.dataset.etat = 'ferme'; if (!(await attendre(520))) return;
+      poserEtat('repos', null); if (!(await attendre(voulu === null ? 620 : 260))) return;
+    }
   };
 
   /* ---------- Inscription ---------- */
