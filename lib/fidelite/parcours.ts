@@ -11,9 +11,6 @@ export type Acquis = { palier: PalierCalcul; tour: number };
 
 export const trier = <T extends { points: number }>(paliers: T[]): T[] => [...paliers].sort((a, b) => a.points - b.points);
 
-/** Nom d'un cadeau dans une phrase : seule l'initiale change. */
-export const dansPhrase = (libelle: string) => libelle.charAt(0).toLowerCase() + libelle.slice(1);
-
 export const pointsEnCours = (p: Position) => Math.max(0, p.total - p.base);
 export const positionDe = (c: { pointsTotal: number; pointsBase: number; tour: number }): Position => ({ total: c.pointsTotal, base: c.pointsBase, tour: c.tour });
 /** Points du tour en cours : ils placent le client sur le chemin des cadeaux. Partout où un client lit ses points, montrer `pointsTotal`, qui ne repart jamais à zéro. */
@@ -39,7 +36,8 @@ export function avancer(depart: Position, delta: number, paliers: PalierCalcul[]
     // Retrait qui repasse sous le début du tour : retour au tour précédent.
     while (total < base && tour > 1) {
       base = Math.max(0, base - max);
-      tour -= 1;
+      // Les seuils ont pu changer entre-temps : revenu au départ, c'est le premier tour.
+      tour = base ? tour - 1 : 1;
     }
     while (total - base >= max) {
       for (const p of tries) acquis.push({ palier: p, tour });
@@ -81,13 +79,13 @@ export function lireNumero(brut: string): string | null {
   return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(s) ? composerNumero(s) : null;
 }
 
-export type Valeurs = { prenom: string; points: number; gagnes?: number; cadeau?: string; prochain?: string; manquants?: number };
+export type Valeurs = { prenom: string; points: number; gagnes?: number; cadeau?: string; remise?: string; prochain?: string; manquants?: number };
 
 /** Remplace les variables. Une phrase dont la valeur n'existe pas est retirée. */
 export function composer(modele: string, v: Valeurs): string {
   const table: Record<string, string | undefined> = {
     prenom: v.prenom, points: String(v.points), gagnes: v.gagnes === undefined ? undefined : String(v.gagnes),
-    cadeau: v.cadeau, prochain: v.prochain, manquants: v.manquants === undefined ? undefined : String(v.manquants),
+    cadeau: v.cadeau, remise: v.remise, prochain: v.prochain, manquants: v.manquants === undefined ? undefined : String(v.manquants),
   };
   const absent = (phrase: string) => [...phrase.matchAll(/\{(\w+)\}/g)].some((m) => m[1] in table && table[m[1]] === undefined);
   const phrases = modele.match(/[^.!?]+[.!?]*\s*/g) ?? [modele];

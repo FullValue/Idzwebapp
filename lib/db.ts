@@ -5,7 +5,9 @@ const global_ = globalThis as unknown as { prisma?: PrismaClient };
 
 function creer() {
   const brut = process.env.DATABASE_URL;
-  return brut ? new PrismaClient({ datasourceUrl: adresseBase(brut) }) : new PrismaClient();
+  // Une base qui se réveille peut mettre quelques secondes : l'opération attend au lieu d'échouer.
+  const transactionOptions = { maxWait: 10_000, timeout: 20_000 };
+  return new PrismaClient({ transactionOptions, ...(brut ? { datasourceUrl: adresseBase(brut) } : {}) });
 }
 export const prisma = global_.prisma ?? creer();
 global_.prisma = prisma;

@@ -8,7 +8,7 @@
 | Remettre un cadeau | **Scanner**, puis « Remettre », ou « -10 % » si le client préfère la remise (à faire en caisse). L'un ou l'autre, une seule fois. |
 | Offrir ou retirer des points | **Clients**, bouton « + » sur la ligne. |
 | Retrouver un client | **Clients** : nom, téléphone, e-mail ou numéro de carte. |
-| Prévenir un groupe | **Notifications** : le nombre de clients touchés s'affiche avant l'envoi. Les groupes partent entre 9 h et 20 h. |
+| Prévenir des clients | **Notifications** : choisir un filtre, cocher un client, plusieurs ou tout le filtre, puis écrire le message. Les envois partent entre 9 h et 20 h. |
 | Changer les cadeaux, les points par euro, les textes, le Snapchat | **Cadeaux**. Le site et les cartes suivent tout seuls. |
 | Changer le code PIN | **Cadeaux**, bloc « Accès ». Les autres appareils sont déconnectés. |
 
@@ -50,7 +50,8 @@ Identifiant `pass.fr.idzfragrances.fidelite`, équipe `4692QV62N6`. À renouvele
 
 ## Bon à savoir
 
-- La carte Apple contient deux formats : image sur toute la carte (iOS 27 et après) et carte de magasin (avant). Même disposition : points en haut à droite, client en bas à gauche du bandeau, numéro dans le cadre du QR code. L'iPhone place le QR code lui-même, le plus bas possible quand aucun champ n'est écrit dessous.
+- La carte Apple utilise le format « carte de magasin » : points en haut à droite, client à gauche sous le bandeau, QR code tout en bas. Le format affiche d'iOS 27 a été abandonné : il coupe les côtés de l'image et remonte le QR code.
+- Messages automatiques : les rappels du programme (bientôt un cadeau, entre deux cadeaux à J+7) vont à tous, sauf à ceux qui ont tout arrêté. Les offres et les envois à la main demandent l'accord du client.
 - Le nombre affiché est le total gagné : il ne repart jamais à zéro. Après le dernier cadeau, un nouveau tour de cadeaux commence.
 - Au clic sur une notification, l'iPhone ouvre toujours la carte, jamais un site. L'offre est donc écrite devant la carte pendant 30 jours, avec un lien au dos.
 - Tant que les commandes Shopify ne se lisent pas, le panier ne promet aucun point.

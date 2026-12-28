@@ -41,12 +41,10 @@ export function paquet(etat: Etat): string {
   return `<rect x="15.500" y="38.600" width="65" height="48.400" fill="${papier}"${bord}/><rect x="15.500" y="38.600" width="65" height="2.600" opacity=".3"/><rect x="43.200" y="38.600" width="9.600" height="48.400" fill="${ruban}"/>${pris ? `<g transform="translate(0 -7.400) rotate(-9 11 38.600)">${couvercle}</g>` : couvercle}`;
 }
 
-/** Lettre dessinable la plus proche : « ş » devient « s ». */
-const proche = (c: string, lettres: Lettres) => (lettres[c] ? c : ({ ı: "i", ł: "l", Ł: "L", đ: "d", Đ: "D" }[c] ?? c.normalize("NFD")[0]));
 /** Texte en tracés. Une lettre inconnue (emoji) est sautée. Trop long : réduit, puis coupé. */
 function ecrire(texte: string, x: number, y: number, o: { taille: number; couleur: string; lettres?: Lettres; espace?: number; max?: number; min?: number; gras?: boolean }): { svg: string; largeur: number } {
   const { couleur, lettres = TEXTE, espace = 0, max = Infinity } = o;
-  let signes = [...texte.normalize("NFC")].map((c) => proche(c, lettres)).filter((c) => lettres[c]), taille = o.taille;
+  let signes = [...texte.normalize("NFC")].filter((c) => lettres[c]), taille = o.taille;
   const largeur = () => signes.reduce((n, c) => n + (lettres[c][0] * taille) / 100 + espace, 0) - espace;
   if (largeur() > max) taille = Math.max(o.min ?? taille, (taille * max) / largeur());
   if (largeur() > max) { while (signes.length > 1 && largeur() > max) signes = [...signes.slice(0, -2), "…"]; }
@@ -58,46 +56,37 @@ function ecrire(texte: string, x: number, y: number, o: { taille: number; couleu
 const etoile = (x: number, y: number, r: number) => `<path class="rt-etoile" d="M${x} ${y - r}Q${x + r * 0.12} ${y - r * 0.12} ${x + r} ${y}Q${x + r * 0.12} ${y + r * 0.12} ${x} ${y + r}Q${x - r * 0.12} ${y + r * 0.12} ${x - r} ${y}Q${x - r * 0.12} ${y - r * 0.12} ${x} ${y - r}Z" fill="#f8e2c3"/>`;
 
 /**
- * seule : la page écrit les points à côté. bande : bandeau des cartes Wallet.
- * affiche : image de toute la carte (iOS 27) : le bandeau, puis la ligne d'infos. Le QR code la couvre à partir de 253 points sur 448 au plus haut.
+ * seule : la page écrit les points à côté. bande : bandeau des cartes Wallet, avec les points.
  * base : points des tours finis, ajoutés aux nombres écrits seulement.
  */
-type Forme = "seule" | "bande" | "affiche";
-export type Info = { label: string; value: string };
-export const AFFICHE = { largeur: 1074, hauteur: 1344 }; // 358 x 448 points Apple, en x3
+type Forme = "seule" | "bande";
+/** Marge des deux côtés, alignée sur les textes qu'Apple écrit sous le bandeau. Rien ne la dépasse. */
+const MARGE = 49;
 
-export function bandeSignature(paliers: { points: number }[], points: number, forme: Forme = "seule", infos: Info[] = [], base = 0): string {
+export function bandeSignature(paliers: { points: number }[], points: number, forme: Forme = "seule", base = 0): string {
   const { largeur: L, hauteur: H } = BANDE;
   const trouve = paliers.findIndex((p) => p.points > points), suivant = trouve < 0 ? paliers.length : trouve;
   const avant = suivant ? paliers[suivant - 1].points : 0, part = trouve < 0 ? 1 : Math.max(0, points - avant) / (paliers[trouve].points - avant);
-  const debut = Math.max(0, Math.min(suivant - 1, paliers.length - VUE)), sol = 262, l = 318, x = L - l - 40;
-  const X = (k: number) => 112 + (k - debut) * 212 + (k > suivant ? 14 : 0);
+  const debut = Math.max(0, Math.min(suivant - 1, paliers.length - VUE)), sol = 262, l = 318, x = L - l - MARGE + 6;
+  const X = (k: number) => MARGE + 99 + (k - debut) * 200 + (k > suivant ? 14 : 0);
   const cadeaux = paliers.map((_, k) => {
     if (k < debut || k >= debut + VUE) return "";
     const etat: Etat = k < suivant ? "pris" : k === suivant ? "cible" : "avenir", e = (etat === "cible" ? 196 : 132) / 74;
-    const lueurs = etat === "cible" ? `${X(k) > 130 ? etoile(X(k) - 112, 82, 13) : ""}${etoile(X(k) + 104, 56, 16)}${etoile(X(k) + 122, 112, 8)}` : "";
+    const lueurs = etat === "cible" ? `${X(k) > 160 ? etoile(X(k) - 112, 82, 13) : ""}${etoile(X(k) + 104, 56, 16)}${etoile(X(k) + 122, 112, 8)}` : "";
     return `<g transform="translate(${(X(k) - 48 * e).toFixed(1)} ${(sol - 87 * e).toFixed(1)}) scale(${e.toFixed(4)})"><g class="rt-${etat}">${paquet(etat)}</g></g>${lueurs}`;
   }).join("");
   let bas = "";
   if (forme !== "seule") {
     const ligne = 396, taille = 118, petit = 25, moyen = 46, insecable = (n: number) => nombre(n).replace(/\s/g, "\u00a0");
-    const n = ecrire(insecable(base + points), 40, ligne, { taille, couleur: "url(#orb)", lettres: CHIFFRES });
-    const mot = ecrire(base + points > 1 ? "POINTS" : "POINT", 56 + n.largeur, ligne, { taille: petit, couleur: "#dcb083", espace: petit * 0.14 });
+    const n = ecrire(insecable(base + points), MARGE, ligne, { taille, couleur: "url(#orb)", lettres: CHIFFRES });
+    const mot = ecrire(base + points > 1 ? "POINTS" : "POINT", MARGE + 16 + n.largeur, ligne, { taille: petit, couleur: "#dcb083", espace: petit * 0.14 });
     const but = trouve < 0 ? "" : insecable(base + paliers[trouve].points), fin = ecrire(but, 0, 0, { taille: moyen, couleur: "#dcb083", lettres: CHIFFRES }).largeur;
-    const g = Math.max(400, 56 + n.largeur + mot.largeur + 48), place = L - 40 - g - (but ? fin + 24 : 0);
+    const g = Math.max(400, MARGE + 16 + n.largeur + mot.largeur + 48), place = L - MARGE - g - (but ? fin + 24 : 0);
     const barre = (w: number, c: string) => `<rect x="${g.toFixed(1)}" y="${(ligne - moyen * 0.45).toFixed(1)}" width="${w.toFixed(1)}" height="9" rx="4.500" fill="${c}"/>`;
-    bas = `${n.svg}${mot.svg}${barre(place, "#3a2b1f")}${barre(Math.max(9, place * part), "url(#orv)")}${but && ecrire(but, Math.round(L - 40 - fin), ligne, { taille: moyen, couleur: "#dcb083", lettres: CHIFFRES }).svg}`;
+    bas = `${n.svg}${mot.svg}${barre(place, "#3a2b1f")}${barre(Math.max(9, place * part), "url(#orv)")}${but && ecrire(but, Math.round(L - MARGE - fin), ligne, { taille: moyen, couleur: "#dcb083", lettres: CHIFFRES }).svg}`;
   }
-  const corps = `${cadeaux}<rect y="${sol}" width="${x + 8}" height="9" fill="url(#orh)"/><image href="${LOGO.uri}" x="${x}" y="${(sol + 9 - l * LOGO.ratio * 0.795).toFixed(1)}" width="${l}" height="${(l * LOGO.ratio).toFixed(1)}"/>${bas}`;
+  const corps = `${cadeaux}<rect x="${MARGE}" y="${sol}" width="${x + 8 - MARGE}" height="9" rx="4.500" fill="url(#orh)"/><image href="${LOGO.uri}" x="${x}" y="${(sol + 9 - l * LOGO.ratio * 0.795).toFixed(1)}" width="${l}" height="${(l * LOGO.ratio).toFixed(1)}"/>${bas}`;
   const cadre = (l: number, h: number, haut: number, contenu: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${haut} ${l} ${h}" width="${l}" height="${h}"><defs>${TEINTES}</defs><rect y="${haut}" width="${l}" height="${h}"/>${contenu}</svg>`;
-  if (forme === "affiche") {
-    // Première info à gauche, la suivante à droite, comme Apple le fait sous un bandeau. La gauche prend la place que la droite laisse.
-    const LIBELLE = { taille: 34, couleur: "#dcb083", espace: 2.5, gras: true, min: 25 }, VALEUR = { taille: 50, couleur: "#fff", min: 36 };
-    const [gauche, droite] = infos, prise = droite ? Math.max(ecrire(droite.label, 0, 0, { ...LIBELLE, max: 500 }).largeur, ecrire(droite.value, 0, 0, { ...VALEUR, max: 500 }).largeur) + 40 : 0;
-    const poser = (f: Info | undefined, max: number, aDroite: boolean) => f ? ([[f.label, 488, LIBELLE], [f.value, 546, VALEUR]] as const).map(([t, y, o]) => ecrire(t, aDroite ? L - 40 - ecrire(t, 0, y, { ...o, max }).largeur : 40, y, { ...o, max }).svg).join("") : "";
-    const lignes = poser(gauche, L - 80 - prise, false) + poser(droite, 500, true);
-    return cadre(AFFICHE.largeur, AFFICHE.hauteur, 0, `<g transform="translate(0 150) scale(${(AFFICHE.largeur / L).toFixed(4)})">${corps}${lignes}</g>`);
-  }
   return forme === "bande" ? cadre(L, H, 0, corps) : cadre(L, HAUTEUR_SEULE, 20, corps);
 }
 
@@ -106,10 +95,7 @@ async function png(svg: string, largeur: number, hauteur: number): Promise<Buffe
   return sharp(Buffer.from(svg)).resize(largeur, hauteur, { fit: "cover" }).png({ compressionLevel: 9 }).toBuffer();
 }
 /** PNG du bandeau, à la largeur demandée. `hauteur` : recadrage exact pour Google Wallet. */
-export const bandePng = (paliers: { points: number }[], points: number, base: number, largeur: number, hauteur = Math.round((largeur * BANDE.hauteur) / BANDE.largeur)) => png(bandeSignature(paliers, points, "bande", [], base), largeur, hauteur);
-/** PNG de toute la carte Apple, `echelle` : 1, 2 ou 3. */
-export const affichePng = (paliers: { points: number }[], points: number, base: number, infos: Info[], echelle: number) => png(bandeSignature(paliers, points, "affiche", infos, base), 358 * echelle, 448 * echelle);
-
+export const bandePng = (paliers: { points: number }[], points: number, base: number, largeur: number, hauteur = Math.round((largeur * BANDE.hauteur) / BANDE.largeur)) => png(bandeSignature(paliers, points, "bande", base), largeur, hauteur);
 /** Dessin de chaque type de cadeau, dans un carré de 96. `id` : dégradés propres à chaque dessin. */
 export function dessinCadeau(type: string, id: string): string {
   const i = `c${id}`;

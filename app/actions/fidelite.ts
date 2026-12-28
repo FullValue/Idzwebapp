@@ -8,9 +8,9 @@ import { estDoublon, prisma } from "@/lib/db";
 import { envoyerEnsuite, redessinerEnsuite, traiterEnsuite } from "@/lib/fidelite/apres";
 import { ajusterPoints, crediterMontant, inscrire, lireCarteScannee, lireProgramme, remettreRecompense, validerCoordonnees, type CarteScannee } from "@/lib/fidelite/cartes";
 import { rattacherCommande, releverCommandes } from "@/lib/fidelite/commandes";
-import { DECLENCHEURS, estDeclencheur, estIconePalier, estSegment } from "@/lib/fidelite/domaine";
-import { cartesDuSegment, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
-import { dansPhrase, heureConvenable } from "@/lib/fidelite/parcours";
+import { DECLENCHEURS, estDeclencheur, estIconePalier } from "@/lib/fidelite/domaine";
+import { clientsNotifiables, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
+import { heureConvenable } from "@/lib/fidelite/parcours";
 import { nombre, pluriel, saisieVersCents } from "@/lib/format";
 import { journaliser } from "@/lib/journal";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/resultat";
@@ -93,7 +93,7 @@ export async function ajusterPointsAction(id: string, fd: FormData): Promise<Res
     const retirer = champ(fd, "sens") === "retirer", saisie = champ(fd, "points").replace(/\s/g, "");
     const points = /^\d+$/.test(saisie) ? Number(saisie) * (retirer ? -1 : 1) : Number.NaN;
     const g = await avecNouveaux(id, () => ajusterPoints(id, points, champ(fd, "motif"), u, champ(fd, "cle").slice(0, 80) || undefined));
-    return { ok: true, message: `${pluriel(Math.abs(g.gagnes), "point")} ${retirer ? "en moins" : "en plus"}. Solde : ${nombre(g.total)}.${g.nouveaux.length ? ` Cadeau débloqué : ${g.nouveaux.map(dansPhrase).join(", ")}.` : ""}` };
+    return { ok: true, message: `${pluriel(Math.abs(g.gagnes), "point")} ${retirer ? "en moins" : "en plus"}. Solde : ${nombre(g.total)}.${g.nouveaux.length ? ` Cadeau débloqué : ${g.nouveaux.join(", ")}.` : ""}` };
   });
 }
 export async function bloquerCarteAction(id: string, bloquer: boolean): Promise<Resultat> {
@@ -243,20 +243,19 @@ export async function supprimerScenarioAction(id: string): Promise<Resultat> {
     return { ok: true, message: "Scénario supprimé." };
   });
 }
-export async function compterSegmentAction(segment: string): Promise<number> {
-  await verifierDirection();
-  return estSegment(segment) ? (await cartesDuSegment(segment)).length : 0;
-}
-export async function campagneAction(d: { segment: string; titre: string; message: string; cle: string }): Promise<Resultat> {
+/** `cible` : le nom du filtre, gardé avec l'envoi. Seuls les clients choisis, actifs et d'accord reçoivent le message. */
+export async function campagneAction(d: { ids: string[]; cible: string; titre: string; message: string; cle: string }): Promise<Resultat> {
   return executer(async () => {
-    const u = await verifierDirection(), lu = z.object({ ...texte, cle: z.string().min(8).max(80) }).safeParse(d);
+    const u = await verifierDirection(), lu = z.object({ ...texte, cle: z.string().min(8).max(80), cible: z.string().trim().max(80), ids: z.array(z.string().max(40)).max(20_000) }).safeParse(d);
     if (!lu.success) throw new ErreurMetier(LONGUEURS);
-    if (!estSegment(d.segment)) throw new ErreurMetier("Choisis à qui l'envoyer.");
-    const { titre, message, cle } = lu.data, cibles = await cartesDuSegment(d.segment);
-    if (!cibles.length) throw new ErreurMetier("Personne à prévenir dans ce groupe.");
+    const { titre, message, cle, cible } = lu.data, ids = [...new Set(lu.data.ids)];
+    if (!ids.length) throw new ErreurMetier("Choisis au moins un client.");
+    const cibles = (await clientsNotifiables(ids)).filter((x) => x.joignable);
+    if (!cibles.length) throw new ErreurMetier("Aucun de ces clients n'a accepté les offres.");
+    const segment = cibles.length === 1 ? cibles[0].nom : cible || "Clients choisis";
     await prisma.$transaction(async (tx) => {
       // `cle` : une par campagne écrite, un double clic ne l'envoie pas deux fois.
-      const c = await tx.campagne.create({ data: { id: cle, titre, message, segment: d.segment, total: cibles.length, auteurNom: u.nom } });
+      const c = await tx.campagne.create({ data: { id: cle, titre, message, segment, total: cibles.length, auteurNom: u.nom } });
       await tx.envoi.createMany({ data: cibles.map((x) => ({ carteId: x.id, campagneId: c.id, titre, message, prevuLe: new Date(), cleUnique: `campagne:${c.id}:${x.id}` })) });
       await journaliser({ auteur: u, action: "campagne", resume: `« ${titre} » vers ${pluriel(cibles.length, "client")}` }, tx);
     }).catch((e) => { throw estDoublon(e) ? new ErreurMetier("Cette notification est déjà partie.") : e; });

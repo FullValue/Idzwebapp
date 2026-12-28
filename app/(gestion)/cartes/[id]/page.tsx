@@ -9,7 +9,7 @@ import { exigerDirection } from "@/lib/auth/session";
 import { lienCarte } from "@/lib/fidelite/config";
 import { bandeSignature } from "@/lib/fidelite/dessins";
 import { CANAUX, STATUTS_ENVOI } from "@/lib/fidelite/domaine";
-import { afficherTelephone, dansPhrase } from "@/lib/fidelite/parcours";
+import { afficherTelephone } from "@/lib/fidelite/parcours";
 import { qrSvg } from "@/lib/fidelite/public";
 import { dateCourte, dateHeure, nombre, pluriel } from "@/lib/format";
 import { detailCarte } from "@/lib/requetes";
@@ -30,7 +30,7 @@ export default async function PageCarte({ params }: { params: Promise<{ id: stri
         <section className="noire">
           <div className="haut"><div><h1>{c.prenom} {c.nom}</h1><p className="mono">{c.numero}</p>{!active && <span className="puce rouge" style={{ marginTop: 10 }}>Carte bloquée</span>}</div><p className="solde"><strong>{nombre(c.pointsTotal)}</strong>{c.pointsTotal > 1 ? "points" : "point"}{c.tour > 1 && `, tour ${c.tour}`}</p></div>
           <div className="sillage" dangerouslySetInnerHTML={{ __html: bandeSignature(c.paliers, c.points) }} />
-          <p className="suite">{c.prochain ? `Encore ${pluriel(c.prochain.manquants, "point")} : ${dansPhrase(c.prochain.palier.libelle)}` : "Tous les cadeaux sont débloqués."}</p>
+          <p className="suite">{c.prochain ? `Encore ${pluriel(c.prochain.manquants, "point")} : ${c.prochain.palier.libelle}` : "Tous les cadeaux sont débloqués."}</p>
         </section>
         <section className="bloc">
           <div className="actions">
@@ -57,7 +57,7 @@ export default async function PageCarte({ params }: { params: Promise<{ id: stri
         {/* eslint-disable-next-line @next/next/no-img-element -- QR code en data URI */}
         <section className="bloc"><h2>Carte du client</h2><div className="qr"><img src={qr} alt={`QR code de la carte ${c.numero}`} /><span className="mono">{c.numero}</span></div><div className="actions" style={{ justifyContent: "center" }}><a className="bt clair" href={lienCarte(c.jeton)} target="_blank" rel="noopener">Ouvrir la carte</a><Copier texte={lienCarte(c.jeton)}>Copier son lien</Copier></div><p className="petit gris">Ce lien ouvre la carte sans mot de passe : ne l&apos;envoie qu&apos;au client.</p></section>
         <section className="bloc"><h2>Gérer</h2>
-          {remis.length > 0 && <p className="petit gris">Déjà remis : {remis.map((r) => `${r.choix === "REMISE" ? `remise de ${r.remise} %` : dansPhrase(r.libelle)} (${r.remiseLe ? dateCourte(r.remiseLe) : ""})`).join(", ")}</p>}
+          {remis.length > 0 && <p className="petit gris">Déjà remis : {remis.map((r) => `${r.choix === "REMISE" ? `remise de ${r.remise} %` : r.libelle} (${r.remiseLe ? dateCourte(r.remiseLe) : ""})`).join(", ")}</p>}
           <div className="actions">
             <BoutonAction className="bt clair" action={bloquerCarteAction.bind(null, c.id, active)} confirmer={active ? { titre: "Bloquer cette carte ?", texte: "Elle ne gagnera plus de points et ne se scannera plus. Tu pourras la réactiver.", bouton: "Bloquer" } : undefined}>{active ? "Bloquer la carte" : "Réactiver la carte"}</BoutonAction>
             <BoutonAction className="bt danger" vers="/" action={supprimerCarteAction.bind(null, c.id)} confirmer={{ titre: "Supprimer cette carte ?", texte: `La carte de ${c.prenom} ${c.nom}, ses points, ses cadeaux et ses messages disparaissent pour toujours.`, bouton: "Supprimer pour toujours" }}><Icone nom="corbeille" />Supprimer</BoutonAction>

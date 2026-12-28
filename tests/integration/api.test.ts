@@ -98,13 +98,12 @@ describe("Apple Wallet", () => {
     expect(p.barcodes[0].message).toBe(c.numero);
     expect(JSON.stringify(p.barcodes)).not.toContain(c.jeton);
     expect(p.storeCard.headerFields).toHaveLength(1);
-    // iOS 27 : points en haut à droite, rien sous le QR code ; le client est dans l'image.
-    expect(p.posterGeneric.headerFields).toMatchObject([{ key: "points", value: 60, changeMessage: "Vous avez maintenant %@ points" }]);
-    expect([...p.posterGeneric.primaryFields, ...p.posterGeneric.footerFields]).toEqual([]);
+    // Points en haut à droite. Pas de format affiche : il coupe les côtés et remonte le QR code.
+    expect(p.storeCard.headerFields).toMatchObject([{ key: "points", value: 60, changeMessage: "Vous avez maintenant %@ points" }]);
+    expect(p).not.toHaveProperty("posterGeneric");
     expect(p.barcodes[0].altText).toBe(c.numero);
     const cles = [...p.storeCard.headerFields, ...p.storeCard.secondaryFields, ...p.storeCard.backFields].map((f) => f.key);
     expect(new Set(cles).size).toBe(cles.length);
-    expect(p.posterGeneric.backFields).toBe(p.storeCard.backFields);
     expect(p.storeCard.secondaryFields.map((f) => f.value)).toEqual([`Lina ${c.saisie.nom}`, "40 points"]);
     expect(p.storeCard.backFields.slice(0, 1)).toMatchObject([{ key: "message", changeMessage: "%@" }]);
     expect(p.storeCard.backFields.find((f) => f.key === "prochainDos")?.value).toBe("Premier cadeau, encore 40 points");
@@ -113,7 +112,7 @@ describe("Apple Wallet", () => {
     const c = await nouvelle();
     await ajusterPoints(c.id, 10_000, "", vendeur);
     const p = await pass(c.id), v = (await vueParJeton(c.jeton))!;
-    expect(p.posterGeneric.headerFields[0].value).toBe(10_000);
+    expect(p.storeCard.headerFields[0].value).toBe(10_000);
     expect(p.storeCard.secondaryFields[1].value).toBe("100 points");
     expect(p.storeCard.backFields.find((f) => f.key === "paliers")?.value).toContain("10100 points : Premier cadeau");
     expect(v).toMatchObject({ total: 10_000, points: 0 });

@@ -3,9 +3,10 @@ import { estDoublon, prisma, type Tx } from "@/lib/db";
 import { journaliser } from "@/lib/journal";
 import { TEXTE_ACCORD } from "@/lib/marque";
 import { ErreurMetier } from "@/lib/resultat";
+import { fauteEmail, telephoneCoherent } from "./contact";
 import { DECLENCHEURS, PALIERS_DEFAUT, PROGRAMME_DEFAUT, SCENARIOS_DEFAUT } from "./domaine";
 import { annulerPrevus, programmer } from "./messages";
-import { avancer, dansPhrase, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsEnCours, pointsPourMontant, positionDe, prochainPalier, solde, trier } from "./parcours";
+import { avancer, lireNumero, numeroDepuisOctets, pointsEnCours, pointsPourMontant, positionDe, prochainPalier, remiseAuChoix, solde, trier } from "./parcours";
 
 export type Auteur = { nom: string } | null;
 
@@ -35,13 +36,13 @@ export type Coordonnees = { prenom: string; nom: string; telephone: string; emai
 
 export function validerCoordonnees(s: Coordonnees): Coordonnees {
   const propre = (v: string) => v.trim().replace(/\s+/g, " ");
-  const prenom = propre(s.prenom), nom = propre(s.nom), email = s.email.trim().toLowerCase(), telephone = normaliserTelephone(s.telephone);
+  const prenom = propre(s.prenom), nom = propre(s.nom), email = s.email.trim().toLowerCase(), telephone = telephoneCoherent(s.telephone), faute = fauteEmail(email);
   const champs: Record<string, string> = {};
   const nomValide = (v: string) => v.length >= 1 && v.length <= 60 && /\p{L}/u.test(v) && !/[<>{}[\]\\/@:]/.test(v);
   if (!nomValide(prenom)) champs.prenom = "Indiquez un prénom.";
   if (!nomValide(nom)) champs.nom = "Indiquez un nom.";
-  if (!telephone) champs.telephone = "Numéro de téléphone invalide.";
-  if (email.length > 160 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email)) champs.email = "Adresse e-mail invalide.";
+  if (!telephone) champs.telephone = "Vérifiez ce numéro. Exemple : 06 12 34 56 78.";
+  if (faute) champs.email = faute;
   if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
   return { prenom, nom, email, telephone: telephone! };
 }
@@ -92,10 +93,10 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
 
   if (points > 0) {
     if (m.type === "ACHAT") {
-      await annulerPrevus(tx, carteId, ["PANIER_SITE", "INACTIVITE", "PROCHE_PALIER"]);
+      await annulerPrevus(tx, carteId, ["PANIER_SITE", "INACTIVITE", "PROCHE_PALIER", "ENTRE_PALIERS"]);
       await programmer(tx, c, "ACHAT", `achat:${m.cleUnique}`, { gagnes: points });
     }
-    const connues = await tx.recompense.findMany({ where: { carteId } }), debloques: { id: string; libelle: string }[] = [];
+    const connues = await tx.recompense.findMany({ where: { carteId } }), debloques: { id: string; libelle: string; remise: string | null }[] = [];
     for (const { palier: p, tour } of r.acquis) {
       const e = connues.find((x) => x.palierId === p.id && x.tour === tour);
       if (e && e.statut !== "RETIREE") continue;
@@ -103,12 +104,14 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
       const rec = e
         ? await tx.recompense.update({ where: { id: e.id }, data: { ...cadeau, statut: "DISPONIBLE", debloqueeLe: new Date() } })
         : await tx.recompense.create({ data: { ...cadeau, carteId, palierId: p.id, tour } });
-      debloques.push({ id: rec.id, libelle: dansPhrase(p.libelle) });
+      debloques.push({ id: rec.id, libelle: p.libelle, remise: remiseAuChoix({ remise, remiseDes }) });
     }
     // Un seul message, même pour plusieurs cadeaux : pas de rafale sur l'écran du client.
-    if (debloques.length) await programmer(tx, c, "PALIER_ATTEINT", `palier:${debloques[0].id}:${m.cleUnique}`, { cadeau: debloques.length > 3 ? `${debloques.length} cadeaux` : debloques.map((d) => d.libelle).join(", ") });
+    if (debloques.length) await programmer(tx, c, "PALIER_ATTEINT", `palier:${debloques[0].id}:${m.cleUnique}`, { cadeau: debloques.length > 3 ? `${debloques.length} cadeaux` : debloques.map((d) => d.libelle).join(", "), remise: (debloques.length === 1 && debloques[0].remise) || undefined });
     const suivant = prochainPalier(enCours, paliers);
-    if (suivant) await programmer(tx, c, "PROCHE_PALIER", `proche:${carteId}:${suivant.palier.id}:${r.tour}`, { manquants: suivant.manquants });
+    const proche = suivant && await programmer(tx, c, "PROCHE_PALIER", `proche:${carteId}:${suivant.palier.id}:${r.tour}`, { manquants: suivant.manquants });
+    // Entre deux cadeaux : un seul rappel, repoussé à chaque achat, et pas en plus de « bientôt un cadeau ».
+    if (suivant && !proche && m.type === "ACHAT") await programmer(tx, c, "ENTRE_PALIERS", `entre:${m.cleUnique}`, { manquants: suivant.manquants });
   } else {
     await tx.recompense.updateMany({ where: { carteId, statut: "DISPONIBLE", OR: [{ tour: { gt: r.tour } }, { tour: r.tour, points: { gt: enCours } }] }, data: { statut: "RETIREE" } });
     if (!(await tx.recompense.count({ where: { carteId, statut: "DISPONIBLE" } }))) await annulerPrevus(tx, carteId, ["PALIER_ATTEINT"]);
@@ -170,7 +173,7 @@ export async function remettreRecompense(id: string, auteur: NonNullable<Auteur>
     const r = await tx.recompense.findUnique({ where: { id } });
     if (!r) throw new ErreurMetier("Cadeau introuvable.");
     if (choix === "REMISE" && !r.remise) throw new ErreurMetier("Ce cadeau n'a pas de remise au choix.");
-    const donne = choix === "REMISE" ? `remise de ${r.remise} %` : dansPhrase(r.libelle);
+    const donne = choix === "REMISE" ? `remise de ${r.remise} %` : r.libelle;
     const c = await carteActive(tx, r.carteId);
     const pris = await tx.recompense.updateMany({ where: { id, statut: "DISPONIBLE" }, data: { statut: "REMISE", choix, remiseLe: new Date(), remisePar: auteur.nom } });
     if (!pris.count) throw new ErreurMetier("Ce cadeau a déjà été remis ou retiré.");

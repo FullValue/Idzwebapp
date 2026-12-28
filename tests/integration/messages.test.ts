@@ -1,24 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { ajusterPoints, crediterMontant, panierRempli } from "@/lib/fidelite/cartes";
-import { cartesDuSegment, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
+import { ajusterPoints, crediterMontant, lireProgramme, panierRempli } from "@/lib/fidelite/cartes";
+import { clientsNotifiables, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
 import { POST as evenement } from "@/app/api/public/fidelite/evenement/route";
+import type { Segment } from "@/lib/fidelite/domaine";
 import { nouvelle, requete, vendeur } from "./outils";
 
 const JOUR = 86_400_000;
+const vise = async (segment: Segment, id: string) => (await clientsNotifiables()).some((x) => x.id === id && x.joignable && x.segments.includes(segment));
 const midi = new Date("2026-06-10T10:00:00Z"), nuit = new Date("2026-06-10T22:00:00Z");
 const envois = (carteId: string, declencheur?: string) => prisma.envoi.findMany({ where: { carteId, declencheur }, orderBy: { createdAt: "asc" } });
 const campagne = (carteId: string, cle: string) => prisma.envoi.create({ data: { carte: { connect: { id: carteId } }, titre: "Offre", message: "Texte.", prevuLe: new Date(0), cleUnique: cle, campagne: { create: { titre: "Offre", message: "Texte.", segment: "TOUS", auteurNom: "Test" } } } });
 
 describe("file des messages", () => {
-  it("textes complétés ; sans accord, le suivi part mais aucune relance", async () => {
+  it("textes complétés ; sans accord, le suivi et les rappels partent, aucune offre", async () => {
     const c = await nouvelle({ accordOffres: false });
     await crediterMontant(c.id, 8000, "passage-1", vendeur);
     await traiterFile({ carteId: c.id });
     const e = await envois(c.id);
-    expect(e.map((x) => x.declencheur).sort()).toEqual(["ACHAT", "INSCRIPTION"]);
-    expect(e.every((x) => x.statut === "ENVOYE" && x.canaux === "CARTE")).toBe(true);
-    expect(e.find((x) => x.declencheur === "ACHAT")).toMatchObject({ titre: "+80 points", message: "Merci Lina ! Vous avez 80 points. Plus que 20 avant : premier cadeau." });
+    expect(e.map((x) => `${x.declencheur} ${x.statut}`).sort()).toEqual(["ACHAT ENVOYE", "INSCRIPTION ENVOYE", "PROCHE_PALIER PREVU"]);
+    expect(e.find((x) => x.declencheur === "ACHAT")).toMatchObject({ titre: "+80 points", message: "Merci Lina ! Vous avez 80 points. Plus que 20 avant : Premier cadeau." });
   });
   it("deux passages au même instant n'envoient qu'une fois", async () => {
     const c = await nouvelle();
@@ -47,6 +48,37 @@ describe("file des messages", () => {
     await ajusterPoints(pres.id, 70, "", vendeur);
     expect(await envois(loin.id, "PROCHE_PALIER")).toHaveLength(0);
     expect(await envois(pres.id, "PROCHE_PALIER")).toHaveLength(1);
+  });
+});
+
+describe("rappels du programme", () => {
+  it("palier atteint : le cadeau et sa remise au choix, pour le prochain achat", async () => {
+    await lireProgramme();
+    const p = await prisma.palier.findFirstOrThrow({ where: { points: 100 } });
+    await prisma.palier.update({ where: { id: p.id }, data: { remise: 5, remiseDes: 100 } });
+    try {
+      const c = await nouvelle({ accordOffres: false });
+      await crediterMontant(c.id, 12_000, "palier-1", vendeur);
+      await traiterFile({ carteId: c.id });
+      expect((await envois(c.id, "PALIER_ATTEINT")).find((x) => x.statut === "ENVOYE")?.message).toBe("Bravo Lina ! À votre prochain achat, profitez de votre cadeau : Premier cadeau. Ou, au choix : -5\u00a0% dès 100\u00a0€ d'achat.");
+    } finally { await prisma.palier.update({ where: { id: p.id }, data: { remise: null, remiseDes: null } }); }
+  });
+  it("entre deux cadeaux : 7 jours après le dernier achat, même sans accord aux offres ; pas en double ; arrêté si le client arrête tout", async () => {
+    const c = await nouvelle({ accordOffres: false });
+    await crediterMontant(c.id, 2000, "passage-entre-1", vendeur);
+    await crediterMontant(c.id, 2000, "passage-entre-2", vendeur);
+    const e = await envois(c.id, "ENTRE_PALIERS");
+    expect(e.map((x) => x.statut)).toEqual(["ANNULE", "PREVU"]);
+    expect(Math.round((e[1].prevuLe.getTime() - Date.now()) / JOUR)).toBe(7);
+    await traiterFile({ carteId: c.id, forcer: true });
+    expect((await envois(c.id, "ENTRE_PALIERS"))[1]).toMatchObject({ statut: "ENVOYE", titre: "Plus que 60 points" });
+    // À moins de 30 points du cadeau : « bientôt un cadeau » suffit.
+    await crediterMontant(c.id, 4000, "passage-entre-3", vendeur);
+    expect(await envois(c.id, "ENTRE_PALIERS")).toHaveLength(2);
+    expect(await envois(c.id, "PROCHE_PALIER")).toHaveLength(1);
+    await prisma.carte.update({ where: { id: c.id }, data: { arretLe: new Date() } });
+    await traiterFile({ carteId: c.id, forcer: true });
+    expect((await envois(c.id, "PROCHE_PALIER"))[0].statut).toBe("ANNULE");
   });
 });
 
@@ -84,9 +116,9 @@ describe("relances commerciales", () => {
     await traiterFile({ carteId: c.id });
     await campagne(c.id, "arret-1");
     await panierRempli(c.jeton);
-    expect((await cartesDuSegment("TOUS")).some((x) => x.id === c.id)).toBe(true);
+    expect(await vise("TOUS", c.id)).toBe(true);
     expect((await evenement(requete({ jeton: c.jeton, type: "offres", accord: false }))).status).toBe(200);
-    expect((await cartesDuSegment("TOUS")).some((x) => x.id === c.id)).toBe(false);
+    expect(await vise("TOUS", c.id)).toBe(false);
     // Glissée juste après l'arrêt : annulée au moment de l'envoi.
     await campagne(c.id, "arret-2");
     expect(await traiterFile({ carteId: c.id, maintenant: midi })).toMatchObject({ envoyes: 0, annules: 1 });
@@ -101,7 +133,7 @@ describe("relances commerciales", () => {
     await ajusterPoints(cadeau.id, 110, "", vendeur);
     await ajusterPoints(pres.id, 51, "", vendeur);
     await prisma.carte.update({ where: { id: bloquee.id }, data: { statut: "BLOQUEE" } });
-    const dans = async (s: Parameters<typeof cartesDuSegment>[0], id: string) => (await cartesDuSegment(s)).some((x) => x.id === id);
+    const dans = vise;
     expect(await dans("CADEAU_DISPONIBLE", cadeau.id)).toBe(true);
     expect(await dans("PROCHES", pres.id)).toBe(true);
     expect(await dans("PROCHES", cadeau.id)).toBe(false);

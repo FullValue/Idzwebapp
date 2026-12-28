@@ -21,7 +21,7 @@ export async function envoyerEmail(a: string, titre: string, message: string, li
 }
 
 /** Envoie un message partout où la carte existe. La carte en ligne le montre toujours. */
-export async function diffuser(carteId: string, m: { id: string; titre: string; message: string; offre: boolean }) {
+export async function diffuser(carteId: string, m: { id: string; titre: string; message: string; offre: boolean; email: boolean }) {
   const canaux = ["CARTE"], erreurs: string[] = [];
   const c = await prisma.carte.findUnique({ where: { id: carteId }, include: { appareils: true } });
   if (!c) return { canaux, erreurs };
@@ -34,7 +34,8 @@ export async function diffuser(carteId: string, m: { id: string; titre: string; 
   };
   if (configApple() && c.appareils.length) await essayer("APPLE", async () => (await notifierApple(c.appareils)) > 0);
   if (configGoogle() && c.googleAjouteeLe) await essayer("GOOGLE", async () => (await majObjetGoogle(c.id)) && messageGoogle(c.id, m));
-  if (configEmail()) await essayer("EMAIL", () => (m.offre ? envoyerEmail(c.email, m.titre, m.message, lienSite(c.jeton, "offre"), "Voir l'offre") : envoyerEmail(c.email, m.titre, m.message, lienCarte(c.jeton))));
+  // Un rappel par e-mail demande l'accord du client ; sur sa carte, il fait partie du programme.
+  if (configEmail() && m.email) await essayer("EMAIL", () => (m.offre ? envoyerEmail(c.email, m.titre, m.message, lienSite(c.jeton, "offre"), "Voir l'offre") : envoyerEmail(c.email, m.titre, m.message, lienCarte(c.jeton))));
   return { canaux, erreurs };
 }
 

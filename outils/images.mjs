@@ -26,7 +26,6 @@ ecrire("public/images/logo-wallet.png", await carre(660, 0.24));
 const w = {};
 for (const [s, k] of [["", 1], ["@2x", 2], ["@3x", 3]]) {
   w[`icon${s}.png`] = await carre(29 * k, 0.1);
-  w[`primaryLogo${s}.png`] = await sharp(complet).resize({ width: 126 * k, height: 30 * k, fit: "contain", position: "left", background: "#00000000" }).png({ compressionLevel: 9 }).toBuffer();
   w[`logo${s}.png`] = await sharp(complet).resize({ width: 150 * k, height: 40 * k, fit: "inside" }).png({ compressionLevel: 9 }).toBuffer();
 }
 ecrire("lib/fidelite/images-wallet.ts", `/** Fabriqué par outils/images.mjs. Ne pas modifier à la main. */\nexport const IMAGES_WALLET: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(w).map(([n, b]) => [n, b.toString("base64")])), null, 1)};\n`);

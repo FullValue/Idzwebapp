@@ -5,7 +5,7 @@ import { dateCourte, pluriel } from "@/lib/format";
 import { MARQUE } from "@/lib/marque";
 import { apercuCarte, type ApercuCarte } from "./apercu";
 import { configApple, lienCarte, lienSite, urlPublique } from "./config";
-import { affichePng, bandePng } from "./dessins";
+import { bandePng } from "./dessins";
 import { IMAGES_WALLET } from "./images-wallet";
 import { remiseAuChoix } from "./parcours";
 
@@ -58,14 +58,8 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
     suppressStripShine: true,
     voided: a.carte.statut !== "ACTIVE",
     barcodes: [{ format: "PKBarcodeFormatQR", message: a.carte.numero, messageEncoding: "iso-8859-1", altText: a.carte.numero }],
-    // iOS 27 et après : image sur toute la carte, avec la ligne d'infos. Aucun champ sous le QR code : chacun le ferait remonter.
-    posterGeneric: {
-      headerFields: points,
-      primaryFields: [],
-      footerFields: [],
-      backFields: dos,
-    },
-    // iPhone plus anciens : même disposition.
+    // Format « carte de magasin », vérifié avec le moteur d'Apple : le QR code est tout en bas et le bandeau n'est jamais rogné.
+    // Le format affiche d'iOS 27 (posterGeneric) pose le QR code au milieu et coupe les côtés de l'image : ne pas y revenir.
     storeCard: {
       headerFields: points,
       primaryFields: [],
@@ -81,10 +75,9 @@ export async function fabriquerPass(carteId: string): Promise<Buffer | null> {
   const a = c && (await apercuCarte({ id: carteId }));
   if (!c || !a) return null;
   const [x1, x2, x3] = await Promise.all([375, 750, 1125].map((l) => bandePng(a.paliers, a.points, a.base, l)));
-  const [a1, a2, a3] = await Promise.all([1, 2, 3].map((e) => affichePng(a.paliers, a.points, a.base, ligneInfos(a), e)));
   const images = Object.fromEntries(Object.entries(IMAGES_WALLET).map(([n, b]) => [n, Buffer.from(b, "base64")]));
   return new PKPass(
-    { "strip.png": x1, "strip@2x.png": x2, "strip@3x.png": x3, "artwork.png": a1, "artwork@2x.png": a2, "artwork@3x.png": a3, ...images, "pass.json": Buffer.from(JSON.stringify(contenuPass(a, c))) },
+    { "strip.png": x1, "strip@2x.png": x2, "strip@3x.png": x3, ...images, "pass.json": Buffer.from(JSON.stringify(contenuPass(a, c))) },
     { wwdr: c.wwdr, signerCert: c.certificat, signerKey: c.cle, signerKeyPassphrase: c.motDePasse },
   ).getAsBuffer();
 }

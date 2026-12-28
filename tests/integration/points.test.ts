@@ -8,7 +8,7 @@ describe("inscription", () => {
   it("deux premières visites au même instant créent un seul programme", async () => {
     await Promise.all([lireProgramme(), lireProgramme(), lireProgramme()]);
     expect(await prisma.palier.count()).toBe(4);
-    expect(await prisma.scenario.count()).toBe(7);
+    expect(await prisma.scenario.count()).toBe(8);
   });
   it("numéro et jeton distincts, accord daté avec sa phrase, ou rien", async () => {
     const oui = await etat((await nouvelle()).id), non = await etat((await nouvelle({ accordOffres: false })).id);

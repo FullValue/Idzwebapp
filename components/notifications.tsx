@@ -1,43 +1,68 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
-import { activerScenarioAction, campagneAction, compterSegmentAction, scenarioAction, supprimerScenarioAction } from "@/app/actions/fidelite";
-import { DECLENCHEURS, estDeclencheur, libelleDelai, SEGMENTS, VARIABLES, type Declencheur, type Segment } from "@/lib/fidelite/domaine";
+import { activerScenarioAction, campagneAction, scenarioAction, supprimerScenarioAction } from "@/app/actions/fidelite";
+import { DECLENCHEURS, estDeclencheur, libelleDelai, SEGMENTS, VARIABLES, type ClientNotifiable, type Declencheur, type Segment } from "@/lib/fidelite/domaine";
 import { composer } from "@/lib/fidelite/parcours";
-import { pluriel } from "@/lib/format";
+import { nombre, pluriel } from "@/lib/format";
 import { annoncer, BoutonAction, Fenetre } from "./base";
 import { Icone } from "./icones";
 
-const EXEMPLE = { prenom: "Lina", points: 145, gagnes: 45, cadeau: "premier cadeau", prochain: "deuxième cadeau", manquants: 105 };
+const EXEMPLE = { prenom: "Lina", points: 145, gagnes: 45, cadeau: "Échantillon", remise: "-5 % dès 100 € d'achat", prochain: "Format voyage 10 ml", manquants: 55 };
 const ajouterMot = (m: string, v: string) => `${m}${m && !m.endsWith(" ") ? " " : ""}${v}`.slice(0, 240);
 const Variables = ({ choisir }: { choisir: (v: string) => void }) => <div className="variables" aria-label="Ajouter une information">{VARIABLES.map((v) => <button key={v.cle} type="button" title={v.aide} aria-label={v.aide} onClick={() => choisir(v.cle)}>{v.cle}</button>)}</div>;
 // eslint-disable-next-line @next/next/no-img-element -- petite icône fixe
 const Notif = ({ titre, message }: { titre: string; message: string }) => <div className="notif"><img src="/images/icone-512.png" alt="" /><span><b>{composer(titre, EXEMPLE) || "Titre"}</b>{composer(message, EXEMPLE) || "Votre message apparaît ici."}</span></div>;
 
-export function Campagne() {
-  const [segment, setSegment] = useState<Segment>("TOUS"), [titre, setTitre] = useState(""), [message, setMessage] = useState(""), [n, setN] = useState<number | null>(null), [passage, setPassage] = useState(0), [heure, setHeure] = useState(""), [enCours, demarrer] = useTransition();
-  useEffect(() => { let actuel = true; compterSegmentAction(segment).then((x) => { if (actuel) setN(x); }, () => {}); return () => { actuel = false; }; }, [segment, passage]);
+const propre = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const AFFICHES = 200;
+/** Qui reçoit le message : un filtre montre la liste, puis on coche un client, plusieurs, ou tout le filtre. */
+function ChoixClients({ clients, choisis, choisir, filtre, filtrer }: { clients: ClientNotifiable[]; choisis: Set<string>; choisir: (s: Set<string>) => void; filtre: Segment; filtrer: (s: Segment) => void }) {
+  const [q, setQ] = useState("");
+  const cherche = propre(q.trim()), vus = clients.filter((c) => c.segments.includes(filtre) && (!cherche || propre(`${c.nom} ${c.numero}`).includes(cherche)));
+  const possibles = vus.filter((c) => c.joignable), tous = possibles.length > 0 && possibles.every((c) => choisis.has(c.id));
+  const basculer = (ids: string[], mettre: boolean) => { const s = new Set(choisis); ids.forEach((x) => (mettre ? s.add(x) : s.delete(x))); choisir(s); };
+  const detail = (c: ClientNotifiable) => [pluriel(c.points, "point"), c.cadeaux ? `${pluriel(c.cadeaux, "cadeau", "cadeaux")} à récupérer` : c.manquants !== null && `encore ${c.manquants} avant un cadeau`, !c.joignable ? "n'a pas accepté les offres" : !c.dansWallet && "carte pas dans le téléphone"].filter(Boolean).join(", ");
+  return (
+    <div className="cibles">
+      <div className="filtres" role="group" aria-label="Filtrer les clients">{(Object.entries(SEGMENTS) as [Segment, string][]).map(([v, l]) => <button key={v} type="button" aria-pressed={filtre === v} onClick={() => filtrer(v)}>{l}<i>{nombre(clients.filter((c) => c.segments.includes(v)).length)}</i></button>)}</div>
+      <input type="search" className="saisie" aria-label="Chercher un client" placeholder="Nom ou numéro de carte" value={q} onChange={(e) => setQ(e.target.value)} />
+      <label className="tout"><input type="checkbox" checked={tous} disabled={!possibles.length} onChange={(e) => basculer(possibles.map((c) => c.id), e.target.checked)} /><b>{tous ? "Tout décocher" : `Tout sélectionner (${nombre(possibles.length)})`}</b>{choisis.size > 0 && <button type="button" className="bt nu" onClick={() => choisir(new Set())}>Vider</button>}</label>
+      <ul>
+        {vus.slice(0, AFFICHES).map((c) => <li key={c.id}><label data-ferme={c.joignable ? undefined : ""}><input type="checkbox" checked={choisis.has(c.id)} disabled={!c.joignable} onChange={(e) => basculer([c.id], e.target.checked)} /><span><b>{c.nom}</b><small>{detail(c)}</small></span></label></li>)}
+        {!vus.length && <li className="vide">Aucun client dans ce filtre.</li>}
+      </ul>
+      {vus.length > AFFICHES && <p className="petit gris">Les {AFFICHES} premiers sur {nombre(vus.length)}. « Tout sélectionner » les prend tous.</p>}
+    </div>
+  );
+}
+export function Campagne({ clients }: { clients: ClientNotifiable[] }) {
+  const [filtre, setFiltre] = useState<Segment>("TOUS"), [choisis, setChoisis] = useState<Set<string>>(new Set()), [titre, setTitre] = useState(""), [message, setMessage] = useState(""), [heure, setHeure] = useState(""), [enCours, demarrer] = useTransition();
   useEffect(() => { const maj = () => setHeure(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })); const a = setTimeout(maj, 0), b = setInterval(maj, 20_000); return () => { clearTimeout(a); clearInterval(b); }; }, []);
-  const pret = !!titre.trim() && !!message.trim() && !!n;
+  const pris = clients.filter((c) => choisis.has(c.id) && c.joignable), n = pris.length, pret = !!titre.trim() && !!message.trim() && n > 0;
+  const noms = n > 3 ? `${pris.slice(0, 3).map((c) => c.nom).join(", ")} et ${pluriel(n - 3, "autre")}` : pris.map((c) => c.nom).join(", ");
+  const groupe = clients.filter((c) => c.joignable && c.segments.includes(filtre)), cible = groupe.length === n && groupe.every((c) => choisis.has(c.id)) ? SEGMENTS[filtre] : "Clients choisis";
   return (
     <section className="bloc">
-      <h2>Écrire à un groupe</h2>
+      <h2>Écrire à des clients</h2>
       <div className="deux">
-        <div style={{ display: "grid", gap: 16 }}>
-          <div className="champ"><label htmlFor="seg"><span>À qui ?</span></label><select id="seg" className="saisie" value={segment} onChange={(e) => { setN(null); setSegment(e.target.value as Segment); }}>{Object.entries(SEGMENTS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><small aria-live="polite">{n === null ? "Calcul…" : `${pluriel(n, "client recevra", "clients recevront")} le message. Seuls ceux qui ont accepté les offres sont comptés.`}</small></div>
+        <div><h3>1. À qui ?</h3><ChoixClients {...{ clients, choisis, filtre }} choisir={setChoisis} filtrer={setFiltre} /></div>
+        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+          <h3>2. Quel message ?</h3>
           <div className="champ"><label htmlFor="ct"><span>Titre</span></label><input id="ct" className="saisie" maxLength={60} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Nouveautés Maison Maya" /></div>
           <div className="champ"><label htmlFor="cm"><span>Message</span></label><textarea id="cm" className="saisie" maxLength={240} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="{prenom}, deux nouveaux extraits à sentir à Cergy ce samedi." /><Variables choisir={(v) => setMessage((m) => ajouterMot(m, v))} /></div>
-          <Fenetre titre="Envoyer cette notification ?" bouton={(ouvrir) => <button type="button" className="bt" disabled={!pret || enCours} onClick={ouvrir}><Icone nom="envoyer" />Envoyer</button>}>
-            {(fermer) => <Confirmation {...{ segment, titre, message, n: n ?? 0, enCours, fermer }} envoyer={(cle) => demarrer(async () => { const r = await campagneAction({ segment, titre, message, cle }).catch(() => ({ ok: false as const, message: "Pas de connexion. Réessaie dans un instant." })); annoncer(r.message ?? "", !r.ok); if (r.ok) { fermer(); setTitre(""); setMessage(""); setPassage((x) => x + 1); } })} />}
+          <div className="verrou" aria-label="Aperçu sur l'écran verrouillé"><time>{heure}</time><Notif titre={titre} message={message} /></div>
+          <p className="petit gris" aria-live="polite">{n ? `Pour : ${noms}.` : "Coche au moins un client."}</p>
+          <Fenetre titre="Envoyer cette notification ?" bouton={(ouvrir) => <button type="button" className="bt large" disabled={!pret || enCours} onClick={ouvrir}><Icone nom="envoyer" />{n ? `Envoyer à ${pluriel(n, "client")}` : "Envoyer"}</button>}>
+            {(fermer) => <Confirmation {...{ noms, titre, message, n, enCours, fermer }} envoyer={(cle) => demarrer(async () => { const r = await campagneAction({ ids: pris.map((c) => c.id), cible, titre, message, cle }).catch(() => ({ ok: false as const, message: "Pas de connexion. Réessaie dans un instant." })); annoncer(r.message ?? "", !r.ok); if (r.ok) { fermer(); setTitre(""); setMessage(""); setChoisis(new Set()); } })} />}
           </Fenetre>
         </div>
-        <div className="verrou" aria-label="Aperçu sur l'écran verrouillé"><time>{heure}</time><Notif titre={titre} message={message} /></div>
       </div>
     </section>
   );
 }
-function Confirmation({ segment, titre, message, n, enCours, fermer, envoyer }: { segment: Segment; titre: string; message: string; n: number; enCours: boolean; fermer: () => void; envoyer: (cle: string) => void }) {
+function Confirmation({ noms, titre, message, n, enCours, fermer, envoyer }: { noms: string; titre: string; message: string; n: number; enCours: boolean; fermer: () => void; envoyer: (cle: string) => void }) {
   const [cle] = useState(() => crypto.randomUUID());
-  return <><div className="contenu"><p>{SEGMENTS[segment]} : <b>{pluriel(n, "client")}</b>. Une notification envoyée ne se rattrape pas.</p><Notif titre={titre} message={message} /></div><footer><button type="button" className="bt clair" onClick={fermer}>Annuler</button><button type="button" className="bt" disabled={enCours} onClick={() => envoyer(cle)}>{enCours ? "Envoi…" : `Envoyer à ${pluriel(n, "client")}`}</button></footer></>;
+  return <><div className="contenu"><p><b>{pluriel(n, "client")}</b> : {noms}. Une notification envoyée ne se rattrape pas.</p><Notif titre={titre} message={message} /></div><footer><button type="button" className="bt clair" onClick={fermer}>Annuler</button><button type="button" className="bt" disabled={enCours} onClick={() => envoyer(cle)}>{enCours ? "Envoi…" : `Envoyer à ${pluriel(n, "client")}`}</button></footer></>;
 }
 
 type Unite = "min" | "h" | "j";
@@ -58,7 +83,7 @@ function Editeur({ s, fermer }: { s?: ScenarioVue; fermer: () => void }) {
     <>
       <div className="contenu">
         <div className="champ"><label htmlFor="sn"><span>Nom</span></label><input id="sn" className="saisie" maxLength={60} value={nom} onChange={(e) => setNom(e.target.value)} /></div>
-        <div className="champ"><label htmlFor="sd"><span>Se lance quand</span></label><select id="sd" className="saisie" value={declencheur} onChange={(e) => { const v = e.target.value as Declencheur; setDeclencheur(v); setSeuil(String(DECLENCHEURS[v].seuil?.defaut ?? "")); }}>{Object.entries(DECLENCHEURS).map(([v, x]) => <option key={v} value={v}>{x.libelle}</option>)}</select>{d.marketing && <small>Relance commerciale : de 9 h à 20 h, aux clients qui ont accepté les offres.</small>}</div>
+        <div className="champ"><label htmlFor="sd"><span>Se lance quand</span></label><select id="sd" className="saisie" value={declencheur} onChange={(e) => { const v = e.target.value as Declencheur; setDeclencheur(v); setSeuil(String(DECLENCHEURS[v].seuil?.defaut ?? "")); }}>{Object.entries(DECLENCHEURS).map(([v, x]) => <option key={v} value={v}>{x.libelle}</option>)}</select>{d.marketing && <small>Offre : de 9 h à 20 h, aux clients qui ont accepté les offres.</small>}{d.relance && <small>Rappel du programme : de 9 h à 20 h, à tous les clients, sauf ceux qui ont tout arrêté.</small>}</div>
         {d.seuil && <div className="champ"><label htmlFor="ss"><span>{d.seuil.libelle}</span></label><input id="ss" className="saisie" inputMode="numeric" value={seuil} onChange={(e) => setSeuil(e.target.value.replace(/\D/g, ""))} /></div>}
         {etapes.map((e, i) => (
           <div key={e.cle} className="etape">

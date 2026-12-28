@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { lireProgramme } from "./fidelite/cartes";
 import { etatReleve, releveFiable } from "./fidelite/commandes";
 import { configApple, configEmail, configGoogle } from "./fidelite/config";
+import { clientsNotifiables } from "./fidelite/messages";
 import { prochainPalier, solde } from "./fidelite/parcours";
 
 export const FILTRES = { toutes: "Toutes", cadeau: "Cadeau à remettre", wallet: "Dans un Wallet", sans: "Sans point", bloquees: "Bloquées" } as const;
@@ -62,7 +63,7 @@ export async function tableauNotifications() {
   ]);
   const envoyes = (id: string) => parScenario.find((x) => x.scenarioId === id)?._count._all ?? 0;
   const partis = (id: string) => parCampagne.find((x) => x.campagneId === id && x.statut === "ENVOYE")?._count._all ?? 0;
-  return { scenarios: scenarios.map((s) => ({ ...s, envoyes: envoyes(s.id) })), campagnes: campagnes.map((c) => ({ ...c, envoyes: partis(c.id) })), prevus, passes };
+  return { clients: await clientsNotifiables(), scenarios: scenarios.map((s) => ({ ...s, envoyes: envoyes(s.id) })), campagnes: campagnes.map((c) => ({ ...c, envoyes: partis(c.id) })), prevus, passes };
 }
 
 export async function raccordements() {

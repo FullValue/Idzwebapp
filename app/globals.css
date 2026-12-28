@@ -148,3 +148,10 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .fen-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fen > div { min-height: 0; max-height: 92dvh; }
 .remettre { flex-wrap: wrap; } .remettre .corps { flex-basis: 150px; }
+
+/* Notifications : choisir ses clients */
+.cibles { display: grid; gap: 12px; margin-top: 12px; min-width: 0; } .cibles .filtres { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+.cibles .filtres button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid rgb(0 0 0 / .18); border-radius: 99px; background: #fff; font-size: 14.5px; } .cibles .filtres i { font-style: normal; font-size: 13px; color: var(--gris); font-variant-numeric: tabular-nums; } .cibles .filtres [aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: #fff; } .cibles .filtres [aria-pressed="true"] i { color: rgb(255 255 255 / .7); }
+.cibles input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--encre); } .cibles .tout { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; cursor: pointer; } .cibles .tout .bt { margin-left: auto; min-height: 40px; }
+.cibles ul { max-height: 380px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; border: 1px solid var(--trait); border-radius: 16px; } .cibles li + li { border-top: 1px solid var(--trait); } .cibles li label { display: flex; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer; } .cibles li label:has(:checked) { background: var(--or-pale); } .cibles li [data-ferme] { opacity: .55; cursor: not-allowed; }
+.cibles li b { display: block; font-weight: 600; overflow-wrap: anywhere; } .cibles li small { display: block; font-size: 13.5px; color: var(--gris); } .cibles .vide { padding: 18px 14px; color: var(--gris); }

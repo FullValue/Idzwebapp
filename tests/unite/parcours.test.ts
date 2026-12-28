@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { chiffrer, dechiffrer } from "@/lib/chiffrement";
 import { saisieVersCents } from "@/lib/format";
-import { affichePng, bandePng, bandeSignature, dessinCadeau } from "@/lib/fidelite/dessins";
+import { bandePng, bandeSignature, dessinCadeau } from "@/lib/fidelite/dessins";
+import { fauteEmail, telephoneCoherent } from "@/lib/fidelite/contact";
 import { avancer, composer, heureConvenable, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsPourMontant } from "@/lib/fidelite/parcours";
 
 const P = [100, 250, 500, 1000].map((points) => ({ id: String(points), points, libelle: `Cadeau ${points}`, icone: "CADEAU" }));
@@ -25,6 +26,8 @@ describe("points", () => {
     expect(r.acquis).toHaveLength(10);
     expect(avancer(r, -1500, P)).toMatchObject({ total: 800, base: 0, tour: 1 });
     expect(avancer(r, -9999, P)).toMatchObject({ total: 0, base: 0, tour: 1 });
+    // Dix tours de 1 000, puis des seuils qui montent à 2 000 : tout retirer ramène bien au premier tour.
+    expect(avancer({ total: 10_000, base: 10_000, tour: 11 }, -10_000, [{ ...P[0], points: 2000 }])).toMatchObject({ total: 0, base: 0, tour: 1 });
   });
 });
 describe("saisies", () => {
@@ -44,6 +47,16 @@ describe("saisies", () => {
   it("téléphones", () => {
     for (const x of ["06 12 34 56 78", "+33612345678", "0033 6 12 34 56 78", "33612345678", "+33 (0)6 12 34 56 78"]) expect(normaliserTelephone(x)).toBe("+33612345678");
     for (const x of ["12", "+3361234", "", null]) expect(normaliserTelephone(x)).toBeNull();
+  });
+});
+describe("coordonnées", () => {
+  it("téléphone cohérent, e-mail bien écrit, fautes de frappe signalées", () => {
+    for (const x of ["06 12 34 56 78", "0712345678", "01 34 56 78 90", "+32 470 12 34 56"]) expect(telephoneCoherent(x)).toMatch(/^\+\d+$/);
+    for (const x of ["06 00 00 00 00", "0666666666", "061234", "abcdef", ""]) expect(telephoneCoherent(x)).toBeNull();
+    for (const x of ["lina@gmail.com", "l.moreau+idz@orange.fr", "contact@idzfragrances.fr"]) expect(fauteEmail(x)).toBeNull();
+    for (const x of ["lina", "lina@", "lina@gmail", "li na@gmail.com", "lina..m@gmail.com", "@gmail.com"]) expect(fauteEmail(x)).toBe("Adresse e-mail invalide.");
+    expect(fauteEmail("lina@gmial.com")).toBe("Vouliez-vous écrire lina@gmail.com ?");
+    expect(fauteEmail("lina@orange.con")).toBe("Vouliez-vous écrire lina@orange.com ?");
   });
 });
 describe("messages", () => {
@@ -68,11 +81,9 @@ describe("divers", () => {
     expect(dessinCadeau("INCONNU", "1")).toContain("<svg");
   });
   it("bandeau Wallet : bonnes tailles, grands nombres et tous les cadeaux gagnés acceptés", async () => {
-    for (const [paliers, points] of [[P, 0], [P, 1000], [[{ points: 20_000 }], 12_345], [[], 5]] as const) for (const forme of ["bande", "affiche"] as const) expect(bandeSignature([...paliers], points, forme)).not.toMatch(/NaN|undefined|width="-/);
+    for (const [paliers, points] of [[P, 0], [P, 1000], [[{ points: 20_000 }], 12_345], [[], 5]] as const) expect(bandeSignature([...paliers], points, "bande")).not.toMatch(/NaN|undefined|width="-/);
     const { default: sharp } = await import("sharp");
     const t = async (l: number, h?: number) => { const m = await sharp(await bandePng(P, 10, 0, l, h)).metadata(); return [m.width, m.height]; };
-    const m = await sharp(await affichePng(P, 10, 10_000, [{ label: "CLIENT", value: "🎁 Coffret <découverte> de dix parfums d'exception à choisir en boutique" }, { label: "ENCORE", value: "90 points" }], 3)).metadata();
-    expect([m.width, m.height]).toEqual([1074, 1344]);
     expect([await t(1125), await t(375), await t(1032, 336)]).toEqual([[1125, 432], [375, 144], [1032, 336]]);
   });
   it("chiffrement aller-retour, texte illisible en base", () => {

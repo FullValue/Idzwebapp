@@ -15,7 +15,6 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nombre = (n) => Number(n).toLocaleString('fr-FR');
   const pluriel = (n, mot, s = 's') => `${nombre(n)}\u00a0${mot}${Math.abs(n) > 1 ? s : ''}`;
-  const minuscule = (s) => String(s).charAt(0).toLowerCase() + String(s).slice(1);
   const lienSur = (u) => (/^https:\/\//.test(u || '') ? esc(u) : '');
   const logo = () => { const t = document.querySelector('[data-fid-logo]'); return t ? t.innerHTML : ''; };
   const ERREUR_RESEAU = 'Pas de connexion. Réessayez dans un instant.';
@@ -489,7 +488,7 @@
     const c = active(), avant = c ? c.points : 0, gain = Math.max(0, Math.floor((total * programme.pointsParEuro) / 100)), apres = avant + gain;
     const gagnes = programme.paliers.filter((p) => p.points > avant && p.points <= apres), p = prochain(apres), s = programme.scene;
     const base = p ? (programme.paliers.filter((x) => x.points <= apres).at(-1) || { points: 0 }).points : 0, part = p ? (apres - base) / (p.points - base) : 1;
-    const phrase = gagnes.length > 1 ? `${gagnes.length} cadeaux débloqués avec cette commande` : gagnes.length ? `Cadeau débloqué : ${esc(minuscule(gagnes[0].libelle))}` : p ? `Encore ${pluriel(p.points - apres, 'point')} : ${esc(minuscule(p.libelle))}` : 'Tous vos cadeaux sont débloqués';
+    const phrase = gagnes.length > 1 ? `${gagnes.length} cadeaux débloqués avec cette commande` : gagnes.length ? `Cadeau débloqué : ${esc(gagnes[0].libelle)}` : p ? `Encore ${pluriel(p.points - apres, 'point')} : ${esc(p.libelle)}` : 'Tous vos cadeaux sont débloqués';
     return `<div class="fid-gain"><div class="fid-gain__paquet" aria-hidden="true">${isoler(`<svg viewBox="0 -4 96 100"><defs>${s.teintes}</defs>${gagnes.length || !p ? s.ouvert : s.prochain}</svg>`)}</div><div><p><b>+${pluriel(gain, 'point')}</b> avec cette commande</p><i style="--part:${Math.max(0.04, part).toFixed(3)}"></i><span>${phrase}</span></div></div>${!c && programme.ouvert ? '<button type="button" class="fid-gain__creer" data-fidelite-ouvrir>Pas encore de carte ? La créer</button>' : ''}`;
   };
   const remplirPaniers = () => {

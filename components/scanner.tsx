@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { actualiserVentesAction, ajouterAchatAction, lireCarteAction, rattacherVenteAction, remettreCadeauAction, type Gain } from "@/app/actions/fidelite";
 import type { CarteScannee } from "@/lib/fidelite/cartes";
-import { dansPhrase, lireNumero, pointsPourMontant, prochainPalier } from "@/lib/fidelite/parcours";
+import { lireNumero, pointsPourMontant, prochainPalier } from "@/lib/fidelite/parcours";
 import { dateHeure, euros, nombre, pluriel, saisieVersCents } from "@/lib/format";
 import { annoncer } from "./base";
 import { AjouterPoints, Remettre } from "./cartes";
@@ -108,10 +108,10 @@ export function Scanner({ direction, numeroInitial }: { direction: boolean; nume
     <>
       <section className="noire">
         <div className="haut"><div><h2>{carte.prenom} {carte.nom}</h2><p className="mono">{carte.numero}</p></div><p className="solde"><strong>{nombre(carte.total)}</strong>{carte.total > 1 ? "points" : "point"}</p></div>
-        {suivant && <p className="suite">Encore {pluriel(suivant.manquants, "point")} : {dansPhrase(suivant.palier.libelle)}</p>}
+        {suivant && <p className="suite">Encore {pluriel(suivant.manquants, "point")} : {suivant.palier.libelle}</p>}
       </section>
       {gain ? (
-        <section className="bloc" aria-live="polite"><div className="gain"><Icone nom="ok" /><strong>+{pluriel(gain.gagnes, "point")}</strong>{gain.nouveaux.map((n) => <span key={n} className="puce">Cadeau débloqué : {dansPhrase(n)}</span>)}</div></section>
+        <section className="bloc" aria-live="polite"><div className="gain"><Icone nom="ok" /><strong>+{pluriel(gain.gagnes, "point")}</strong>{gain.nouveaux.map((n) => <span key={n} className="puce">Cadeau débloqué : {n}</span>)}</div></section>
       ) : (
         <section className="bloc">
           {caisse ? (

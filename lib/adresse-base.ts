@@ -10,5 +10,6 @@ export function adresseBase(brut: string): string {
   if (/\.supabase\.(com|co)$/.test(url.hostname)) defaut("sslmode", "require");
   defaut("connection_limit", partage ? "5" : "10");
   defaut("pool_timeout", "30");
+  defaut("connect_timeout", "20");
   return url.toString();
 }

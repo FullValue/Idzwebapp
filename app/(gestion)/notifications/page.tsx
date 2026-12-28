@@ -15,7 +15,7 @@ export default async function PageNotifications() {
   return (
     <main className="page">
       <h1>Notifications</h1>
-      <Campagne />
+      <Campagne clients={t.clients} />
       <div className="entete"><h2>Messages automatiques</h2><NouveauScenario /></div>
       <div className="deux">{t.scenarios.map((s) => <Scenario key={`${s.id}${s.actif}${JSON.stringify(s.etapes)}`} s={s} />)}</div>
       <div className="deux">
@@ -24,7 +24,7 @@ export default async function PageNotifications() {
           {t.prevus.length ? <ul className="liste">{t.prevus.map((e) => <li key={e.id}><div className="corps"><b>{e.titre}</b><span><Link href={`/cartes/${e.carte.id}`}>{e.carte.prenom} {e.carte.nom}</Link>, {dateHeure(e.prevuLe)}</span></div><BoutonAction className="bt nu" action={annulerEnvoiAction.bind(null, e.id)}>Annuler</BoutonAction></li>)}</ul> : <p className="gris">Rien en attente.</p>}
         </section>
         <section className="bloc">
-          <h2>Envois à un groupe</h2>
+          <h2>Messages envoyés à la main</h2>
           {t.campagnes.length ? <ul className="liste">{t.campagnes.map((c) => <li key={c.id}><div className="corps"><b>{c.titre}</b><span>{c.message}</span><span>{estSegment(c.segment) ? SEGMENTS[c.segment] : c.segment}, {dateHeure(c.createdAt)}</span></div><span className="puce neutre nb">{nombre(c.envoyes)} / {nombre(c.total)}</span></li>)}</ul> : <p className="gris">Aucun envoi pour l&apos;instant.</p>}
         </section>
       </div>
